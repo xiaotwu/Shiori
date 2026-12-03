@@ -33,9 +33,11 @@ const sessionCookieMaxAge = 86400 * 7
 // development (plain HTTP) we keep Secure off so the cookie still works.
 var secureCookies = false
 
-// SetCookieSecurity is called from main with the configured environment.
-func SetCookieSecurity(environment string) {
-	secureCookies = environment == "production"
+// SetCookieSecurity is called from main with the configured environment and
+// public URL. A production server whose public URL is plain http:// (a small
+// team on a LAN) cannot use Secure cookies, or browsers would drop them.
+func SetCookieSecurity(environment, publicURL string) {
+	secureCookies = environment == "production" && !strings.HasPrefix(publicURL, "http://")
 }
 
 // setSessionCookie writes the session cookie with HttpOnly and SameSite=Lax

@@ -50,8 +50,8 @@ func run(ctx context.Context, args []string) error {
 		if err := validateDocumentArguments(args[1:]); err != nil {
 			return err
 		}
-	} else if len(args) > 1 || (mode != "api" && mode != "migrate" && mode != "worker") {
-		return fmt.Errorf("usage: shiori-server [api|worker|migrate|documents|doctor]")
+	} else if len(args) > 1 || (mode != "api" && mode != "all" && mode != "migrate" && mode != "worker") {
+		return fmt.Errorf("usage: shiori-server [api|all|worker|migrate|documents|doctor]")
 	}
 
 	cfg, err := config.Load()
@@ -62,6 +62,9 @@ func run(ctx context.Context, args []string) error {
 		for _, issue := range cfg.InsecureDefaults() {
 			log.Printf("Warning: %s. Run shiori doctor before serving real users.", issue)
 		}
+		if strings.HasPrefix(cfg.PublicURL, "http://") {
+			log.Printf("Warning: SHIORI_PUBLIC_URL is plain HTTP, so passwords and sessions cross the network unencrypted. Put Shiori behind HTTPS before using it outside a trusted network.")
+		}
 	}
 	startupCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -70,7 +73,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer db.Close()
 
-	if mode == "migrate" || (mode == "api" && cfg.AutoMigrate) {
+	// "all" runs the API and the worker in one process for a single host.
+	serving := mode == "api" || mode == "all"
+	if mode == "migrate" || (serving && cfg.AutoMigrate) {
 		if err := db.MigrateContext(startupCtx); err != nil {
 			return fmt.Errorf("apply database migrations: %w", err)
 		}
@@ -91,19 +96,42 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 
-	if mode == "api" && cfg.RedisURL != "" {
+	if serving && cfg.RedisURL != "" {
 		if err := db.InitRedis(cfg.RedisURL); err != nil {
 			log.Printf("Warning: Failed to connect to Redis: %v (continuing without cache)", err)
 		}
 	}
 
-	if err := storage.InitWithBucket(cfg.MinioEndpoint, cfg.MinioAccessKey, cfg.MinioSecretKey, cfg.MinioUseSSL, cfg.MinioBucket); err != nil {
+	if cfg.StorageDir != "" {
+		if err := storage.InitLocal(cfg.StorageDir); err != nil {
+			return fmt.Errorf("open local file storage: %w", err)
+		}
+		log.Printf("File storage ready (directory %s)", cfg.StorageDir)
+	} else if err := storage.InitWithBucket(cfg.MinioEndpoint, cfg.MinioAccessKey, cfg.MinioSecretKey, cfg.MinioUseSSL, cfg.MinioBucket); err != nil {
 		log.Printf("Object storage unavailable: %v", err)
 	} else {
 		log.Printf("Object storage ready (bucket %s)", cfg.MinioBucket)
 	}
 	if mode == "worker" {
 		return runWorker(ctx, agentConfig)
+	}
+
+	// In "all" mode the worker shares this process. It stops with the API,
+	// and if it fails the process exits so the supervisor restarts both.
+	var workerError <-chan error
+	if mode == "all" {
+		workerCtx, stopWorker := context.WithCancel(ctx)
+		result := make(chan error, 1)
+		finished := make(chan struct{})
+		go func() {
+			defer close(finished)
+			result <- runWorker(workerCtx, agentConfig)
+		}()
+		defer func() {
+			stopWorker()
+			<-finished
+		}()
+		workerError = result
 	}
 
 	hub := ws.NewHub()
@@ -142,17 +170,32 @@ func run(ctx context.Context, args []string) error {
 			return fmt.Errorf("serve HTTP: %w", err)
 		}
 		return nil
-	case <-ctx.Done():
-		draining.Store(true)
-		hub.CloseConnections()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			_ = server.Close()
-			return fmt.Errorf("drain HTTP requests: %w", err)
+	case err := <-workerError:
+		// A worker that stops because shutdown began is not a failure.
+		if ctx.Err() != nil {
+			return drainServer(server, hub, &draining, nil)
 		}
-		return nil
+		if err == nil {
+			err = errors.New("worker stopped")
+		}
+		return drainServer(server, hub, &draining, fmt.Errorf("background worker: %w", err))
+	case <-ctx.Done():
+		return drainServer(server, hub, &draining, nil)
 	}
+}
+
+// drainServer stops accepting work, closes sockets with a restart signal and
+// waits for in-flight requests, then reports cause along with any drain error.
+func drainServer(server *http.Server, hub *ws.Hub, draining *atomic.Bool, cause error) error {
+	draining.Store(true)
+	hub.CloseConnections()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		_ = server.Close()
+		return errors.Join(cause, fmt.Errorf("drain HTTP requests: %w", err))
+	}
+	return cause
 }
 
 func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfig agent.Config, media *meetings.Media) (*gin.Engine, error) {
@@ -175,7 +218,7 @@ func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfi
 	r.RedirectTrailingSlash = false
 	r.RedirectFixedPath = false
 	handler.InitWebSocket(cfg.CorsOrigins, cfg.Environment)
-	handler.SetCookieSecurity(cfg.Environment)
+	handler.SetCookieSecurity(cfg.Environment, cfg.PublicURL)
 
 	// Per-IP rate limiters: a strict one for auth endpoints (brute-force
 	// protection) and a general one for the rest of the API.
@@ -202,6 +245,10 @@ func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfi
 		auth.POST("/login", handler.Login)
 		auth.POST("/logout", handler.Logout)
 	}
+
+	// Signed download links for local file storage. The signature is the
+	// authorization, as with an S3 presigned URL.
+	r.GET(storage.SignedPathPrefix+"*key", handler.ServeSignedFile)
 
 	api := r.Group("/api")
 	api.Use(middleware.AuthRequired(), middleware.RateLimit(apiLimiter))

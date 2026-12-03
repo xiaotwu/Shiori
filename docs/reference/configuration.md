@@ -18,6 +18,7 @@ Configure Compose with the `.env.example` from the release bundle or source chec
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `DATABASE_URL` | PostgreSQL connection string | Legacy fallback if unset | Set for manual deployments |
+| `SHIORI_DATABASE_PASSWORD_FILE` | File whose contents replace the password in `DATABASE_URL`. The small-team Compose file uses it to share a generated password | _(empty)_ | No |
 | `REDIS_URL` | Redis connection string | _(empty)_ | No |
 
 ### Security
@@ -25,7 +26,16 @@ Configure Compose with the `.env.example` from the release bundle or source chec
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `SHIORI_TRUSTED_PROXIES` | Comma-separated trusted proxy addresses or CIDRs for client IP forwarding. Set it behind a reverse proxy, or all clients share one per-IP rate limit | _(empty)_ | Behind a proxy |
-| `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:5173` | Yes (production) |
+| `SHIORI_PUBLIC_URL` | The address people open, such as `https://shiori.example.com`. It becomes the allowed origin when `CORS_ORIGINS` is unset. A plain `http://` address turns off Secure cookies so sign-in works on a trusted LAN without HTTPS | _(empty)_ | No |
+| `CORS_ORIGINS` | Comma-separated allowed origins | `SHIORI_PUBLIC_URL`, else `http://localhost:5173` | Yes (production) |
+
+### File storage
+
+Set `SHIORI_STORAGE_DIR` to keep uploaded files on the server's disk. The S3 settings below are then ignored.
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `SHIORI_STORAGE_DIR` | Directory for uploaded files and the key that signs download links. Shiori creates it on first start | _(empty: use S3)_ | No |
 
 ### S3-compatible object storage
 

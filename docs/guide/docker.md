@@ -1,5 +1,7 @@
 # Docker Deployment
 
+For one host and a small team, the [small-team install](./small-team.md) runs Shiori with only PostgreSQL beside it. This page covers the full stack.
+
 The Shiori image embeds the frontend in a non-root Go runtime. Docker Compose runs database migrations before starting the application. The default stack runs PostgreSQL, Redis, SeaweedFS and a background worker. The AI service is optional.
 
 ## Install the published release

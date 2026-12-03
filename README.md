@@ -29,7 +29,9 @@ Shiori brings boards, documents, spreadsheets, and presentations into team-owned
 
 ## Get Started
 
-Install Docker with Compose and download the Compose bundle from the [latest release](https://github.com/xiaotwu/Shiori/releases/latest). Follow the bundled `INSTALL.md` to verify the download, configure your environment, and start the published image. [Docker deployment guide](docs/guide/docker.md)
+**Small team on one machine.** From a source checkout, run `docker compose -f docker-compose.small.yml up -d --build --wait` and open [localhost:8080](http://localhost:8080). It runs Shiori and PostgreSQL only and generates its own secrets. [Small team install](docs/guide/small-team.md)
+
+**Full stack.** Install Docker with Compose and download the Compose bundle from the [latest release](https://github.com/xiaotwu/Shiori/releases/latest). Follow the bundled `INSTALL.md` to verify the download, configure your environment, and start the published image. [Docker deployment guide](docs/guide/docker.md)
 
 Open [localhost:8080](http://localhost:8080), create an account, and make a personal Project or a Team. Choose **New** inside a project to create a Board, Doc, Sheet, or Slide deck.
 

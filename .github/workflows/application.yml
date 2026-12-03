@@ -12,6 +12,7 @@ on:
       - '.dockerignore'
       - 'docker-compose.yml'
       - 'docker-compose.dev.yml'
+      - 'docker-compose.small.yml'
       - 'Makefile'
       - '.github/workflows/application.yml'
   push:
@@ -26,6 +27,7 @@ on:
       - '.dockerignore'
       - 'docker-compose.yml'
       - 'docker-compose.dev.yml'
+      - 'docker-compose.small.yml'
       - 'Makefile'
       - '.github/workflows/application.yml'
   workflow_dispatch:
@@ -93,13 +95,31 @@ jobs:
           test -n "$asset_path"
           curl --fail --silent --show-error "$base_url$asset_path" --output /dev/null
 
+      - name: Check the small-team install
+        env:
+          SHIORI_PORT: "18081"
+          SHIORI_PUBLISH_HOST: 127.0.0.1
+          SHIORI_PUBLIC_URL: http://127.0.0.1:18081
+        run: |
+          small=(docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT-small" -f docker-compose.small.yml)
+          "${small[@]}" up --no-build --wait --wait-timeout 120
+          "${small[@]}" exec -T shiori shiori doctor
+          base_url="$SHIORI_PUBLIC_URL"
+          curl --fail --silent --show-error -H "Origin: $base_url" -H 'Content-Type: application/json' \
+            -d '{"email":"small-check@example.test","password":"fixture-only","displayName":"Small check"}' \
+            "$base_url/api/auth/register" --output /dev/null
+
       - name: Show service logs on failure
         if: failure()
-        run: docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" logs --no-color
+        run: |
+          docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" logs --no-color
+          docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT-small" -f docker-compose.small.yml logs --no-color
 
       - name: Remove CI containers and volumes
         if: always()
-        run: docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" down --volumes --remove-orphans
+        run: |
+          docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" down --volumes --remove-orphans
+          docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT-small" -f docker-compose.small.yml down --volumes --remove-orphans
 
   integration:
     runs-on: ubuntu-latest

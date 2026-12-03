@@ -18,7 +18,7 @@ func (c *Config) InsecureDefaults() []string {
 			issues = append(issues, "the database password is the sample value")
 		}
 	}
-	if sampleSecrets[c.MinioAccessKey] || sampleSecrets[c.MinioSecretKey] {
+	if c.StorageDir == "" && (sampleSecrets[c.MinioAccessKey] || sampleSecrets[c.MinioSecretKey]) {
 		issues = append(issues, "the object storage credentials are the sample values")
 	}
 	for _, origin := range c.CorsOrigins {
