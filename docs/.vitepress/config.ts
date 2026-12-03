@@ -44,7 +44,7 @@ export default defineConfig({
       {
         text: 'Deployment',
         items: [
-          { text: 'Small Team Install', link: '/guide/small-team' },
+          { text: 'Shiori Lite', link: '/guide/lite' },
           { text: 'Apps for Your Team', link: '/guide/apps' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Operations and Recovery', link: '/guide/operations' },

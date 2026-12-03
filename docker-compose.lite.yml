@@ -1,12 +1,12 @@
-# Shiori for a small team: one Shiori container and PostgreSQL on one host.
+# Shiori Lite: one Shiori container and PostgreSQL on one host, for a small team.
 #
-#   docker compose -f docker-compose.small.yml up -d --build --wait
+#   docker compose -f docker-compose.lite.yml up -d --build --wait
 #
 # Then open http://localhost:8080. To let teammates in, set SHIORI_PUBLIC_URL
-# to the address they will type (see docs/guide/small-team.md). Uploaded files
+# to the address they will type (see docs/guide/lite.md). Uploaded files
 # live in the shiori_data volume; there is no Redis or object server. The full
 # docker-compose.yml remains the setup for several API replicas.
-name: shiori-small
+name: shiori-lite
 
 x-postgres-image: &postgres-image postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
 

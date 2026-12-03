@@ -1,6 +1,6 @@
 # Shiori
 
-Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23); **v1.1.0** adds the small-team install, administration, built-in backups, desktop app and automated releases (schema 24).
+Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23); **v1.1.1** (v1.1.0 was tagged but never published) adds Shiori Lite (the one-machine install), administration, built-in backups, desktop app and automated releases (schema 24).
 
 ## Layout
 
@@ -24,9 +24,9 @@ cd app && bun run dev                            # frontend
 
 `make build` produces a single `shiori-server` binary with the frontend embedded. `docker compose up --build --wait` runs the full stack at http://localhost:8080.
 
-`docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). The first account on an empty instance becomes instance administrator (`users.instance_admin`, migration 024); `/admin` covers health, invite-only registration, built-in backups (`SHIORI_BACKUP_DIR`, `internal/backup`, `shiori backup` / `shiori restore --replace`) and admins. See `docs/guide/small-team.md`.
+`docker-compose.lite.yml` is the Lite install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). The first account on an empty instance becomes instance administrator (`users.instance_admin`, migration 024); `/admin` covers health, invite-only registration, built-in backups (`SHIORI_BACKUP_DIR`, `internal/backup`, `shiori backup` / `shiori restore --replace`) and admins. See `docs/guide/lite.md`.
 
-Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (multi-arch GHCR image, small-team and full Compose bundles via `scripts/shiori_release.py`, desktop installers, a draft GitHub Release). See `docs/guide/releasing.md`.
+Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (multi-arch GHCR image, Lite and full Compose bundles via `scripts/shiori_release.py`, desktop installers, a draft GitHub Release). See `docs/guide/releasing.md`.
 
 CI (`.github/workflows/application.yml`) has two jobs:
 

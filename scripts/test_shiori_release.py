@@ -19,10 +19,10 @@ MANIFEST = {"manifests": [
 
 
 class BundleTests(unittest.TestCase):
-    def test_small_bundle_runs_the_published_image(self):
+    def test_lite_bundle_runs_the_published_image(self):
         with tempfile.TemporaryDirectory() as out:
-            small, full, lock = release.bundles("1.1.0", IMAGE, MANIFEST, Path(out))
-            with zipfile.ZipFile(small) as archive:
+            lite, full, lock = release.bundles("1.1.0", IMAGE, MANIFEST, Path(out))
+            with zipfile.ZipFile(lite) as archive:
                 self.assertEqual(sorted(archive.namelist()), ["shiori/INSTALL.md", "shiori/compose.yaml"])
                 compose = archive.read("shiori/compose.yaml").decode()
                 install = archive.read("shiori/INSTALL.md").decode()
@@ -60,7 +60,7 @@ class BundleTests(unittest.TestCase):
 
     def test_packager_notices_a_changed_compose_file(self):
         with self.assertRaises(release.ReleaseError):
-            release.small_compose("services: {}\n", IMAGE)
+            release.lite_compose("services: {}\n", IMAGE)
 
     def test_checksums_cover_every_asset(self):
         with tempfile.TemporaryDirectory() as out:
