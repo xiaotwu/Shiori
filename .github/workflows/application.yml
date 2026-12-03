@@ -159,7 +159,7 @@ jobs:
           # fixture. Use the same major as the image (a newer pg_dump writes
           # settings PostgreSQL 16 rejects): run them from the fixture's own
           # pinned image, sharing /tmp where the tests keep their files.
-          pg_image="$(docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f docker-compose.dev.yml config --images | grep '^postgres:')"
+          pg_image="$(docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f ../docker-compose.dev.yml config --images | grep '^postgres:')"
           tools="$RUNNER_TEMP/pg16"
           mkdir -p "$tools"
           for tool in pg_dump pg_restore; do
