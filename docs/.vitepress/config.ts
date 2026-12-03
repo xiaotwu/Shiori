@@ -45,6 +45,7 @@ export default defineConfig({
         text: 'Deployment',
         items: [
           { text: 'Small Team Install', link: '/guide/small-team' },
+          { text: 'Apps for Your Team', link: '/guide/apps' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Operations and Recovery', link: '/guide/operations' },
           { text: 'Pilot Acceptance', link: '/guide/pilot-acceptance' },

@@ -7,6 +7,7 @@ Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Pr
 - `app/` — React 19 + TypeScript + Vite frontend (Bun). `bun run dev | build | lint | test`.
 - `server/` — Go API and worker. Embeds the built frontend from `static/`. `server/internal/*` holds handlers, db migrations, collaboration (`ws`), file formats (`docformat`, `sheetformat`, `slideformat`), storage, jobs, meetings.
 - `server/tests/` — cluster/integration tests.
+- `desktop/` — Tauri desktop shell (connect page in `src/`, `bun run build`); the web app is also an installable PWA (`app/public/sw.js`).
 - `agent/` — Python Board Assistant service (prompt packs, providers); `python3 -B -m unittest discover -s agent -v`.
 - `scripts/` — ops tooling (`shiori-ops.py`, offsite backup and scheduling, pilot acceptance); `python3 -B -m unittest discover -s scripts -v`.
 - `contracts/` — board sync/review protocols and directory OpenAPI.

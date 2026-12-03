@@ -393,6 +393,16 @@ func mountFrontend(r *gin.Engine, files fs.FS) {
 				}
 			}
 		}
+		// The service worker must come from the root to control the whole app,
+		// and must not be cached, or browsers would keep an old one.
+		if worker, err := fs.ReadFile(files, "sw.js"); err == nil {
+			serveWorker := func(c *gin.Context) {
+				c.Header("Cache-Control", "no-cache")
+				c.Data(http.StatusOK, "text/javascript; charset=utf-8", worker)
+			}
+			r.GET("/sw.js", serveWorker)
+			r.HEAD("/sw.js", serveWorker)
+		}
 		if manifest, err := fs.ReadFile(files, "manifest.webmanifest"); err == nil {
 			r.GET("/manifest.webmanifest", func(c *gin.Context) {
 				c.Data(http.StatusOK, "application/manifest+json", manifest)
@@ -410,7 +420,7 @@ func mountFrontend(r *gin.Engine, files fs.FS) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Endpoint not found"})
 			return
 		}
-		isAsset := path == "/manifest.webmanifest" || path == "/assets" || path == "/icons" || strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/icons/")
+		isAsset := path == "/manifest.webmanifest" || path == "/sw.js" || path == "/assets" || path == "/icons" || strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/icons/")
 		if len(index) == 0 || isAsset || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
 			c.Status(http.StatusNotFound)
 			return

@@ -92,6 +92,10 @@ docker compose -f docker-compose.small.yml start shiori
 
 Use the name of the backup you want; **Administration** lists them. To restore a backup you downloaded, first copy it in with `docker compose -f docker-compose.small.yml cp <file> shiori:/data/backups/`. The files that were in place before the restore are kept in `/data/files.before-restore-<time>`; delete that folder once Shiori looks right. A newer Shiori can restore an older backup; an older Shiori refuses a newer one.
 
+## Give teammates the app
+
+Teammates open `SHIORI_PUBLIC_URL` in a browser, install it from the browser as an app, or use the desktop app. See [Apps for your team](./apps.md).
+
 ## Upgrade
 
 Pull the new source (or set a new `SHIORI_IMAGE`), choose **Back up now**, then run the `up` command again. Shiori applies database migrations when it starts. To go back to an older version afterwards, restore the backup you took with that older version.

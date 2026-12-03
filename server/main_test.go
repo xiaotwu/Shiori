@@ -78,3 +78,26 @@ func TestFrontendDeepLinksAndMissingEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceWorkerIsServedFromTheRootUncached(t *testing.T) {
+	r := gin.New()
+	mountFrontend(r, fstest.MapFS{
+		"index.html": {Data: []byte("<!doctype html><div>Shiori</div>")},
+		"sw.js":      {Data: []byte("self.addEventListener('fetch', () => {})")},
+	})
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
+	if response.Code != http.StatusOK || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/javascript") ||
+		response.Header().Get("Cache-Control") != "no-cache" || !strings.Contains(response.Body.String(), "addEventListener") {
+		t.Fatalf("sw.js: %d %v %q", response.Code, response.Header(), response.Body.String())
+	}
+
+	// Without a worker file, /sw.js is a 404, never the app shell.
+	bare := gin.New()
+	mountFrontend(bare, fstest.MapFS{"index.html": {Data: []byte("<!doctype html><div>Shiori</div>")}})
+	response = httptest.NewRecorder()
+	bare.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("missing sw.js served %d", response.Code)
+	}
+}
