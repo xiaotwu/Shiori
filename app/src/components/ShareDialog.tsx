@@ -86,7 +86,7 @@ export default function ShareDialog({
       await onInvite(email, invitePermission);
       invited = true;
     } catch {
-      invited = false;
+      // Keep the typed email so the invitation can be retried.
     } finally {
       setInviteBusy(false);
     }
