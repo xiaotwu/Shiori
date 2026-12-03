@@ -139,7 +139,7 @@ export async function requestResponse(endpoint: string, options: RequestInit = {
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    throw new Error(BACKEND_UNAVAILABLE_MESSAGE);
+    throw new Error(BACKEND_UNAVAILABLE_MESSAGE, { cause: error });
   }
 
   if (!response.ok) {
