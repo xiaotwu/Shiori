@@ -158,7 +158,7 @@ jobs:
           # Backup tests run the client tools against the PostgreSQL 16 fixture.
           # Use the same major as the image: a newer pg_dump writes settings
           # that PostgreSQL 16 rejects on restore.
-          sudo apt-get install -y --no-install-recommends postgresql-client-16 >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends postgresql-client-16 >/dev/null
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           pg_dump --version | grep -q ' 16\.' && pg_restore --version
           go test -race -count=1 -p 1 -v ./internal/... | tee "$RUNNER_TEMP/integration.log"
