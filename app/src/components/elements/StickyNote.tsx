@@ -39,13 +39,19 @@ export default function StickyNote({
   const colors = STICKY_COLORS[element.color] ?? STICKY_COLORS.yellow;
   const borderRadius = element.stickyShape === 'circle' ? '50%' : element.stickyShape === 'rounded' ? 18 : 2;
 
+  // Editing starts from the element's current text; the textarea only
+  // shows localText while editing.
+  const [wasEditing, setWasEditing] = useState(isEditing);
+  if (wasEditing !== isEditing) {
+    setWasEditing(isEditing);
+    if (isEditing) setLocalText(element.text);
+  }
+
   useEffect(() => {
     if (!isEditing) {
       originalText.current = null;
-      setLocalText(element.text);
     } else if (originalText.current === null) {
       originalText.current = element.text;
-      setLocalText(element.text);
       textareaRef.current?.focus({ preventScroll: true });
       textareaRef.current?.select();
     }

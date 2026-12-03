@@ -94,6 +94,67 @@ function getOrganizationPreference(userId: string): string | null {
   }
 }
 
+interface BoardEntryOptions {
+  directory: Directory | undefined;
+  locations: Map<string, ProjectLocation>;
+  activeProject: Project | undefined;
+  collectionView: CollectionView;
+  organizationId: string | undefined;
+  organizationKind: Organization['kind'] | undefined;
+  userId: string;
+  sort: Sort;
+  collator: Intl.Collator;
+  personalDrafts: string;
+  sharedBoard: string;
+}
+
+// The files the current view lists. A hook, so the React Compiler can see
+// that its inputs are not changed after the list is computed.
+function useBoardEntries({
+  directory, locations, activeProject, collectionView, organizationId, organizationKind,
+  userId, sort, collator, personalDrafts, sharedBoard,
+}: BoardEntryOptions): BoardEntry[] {
+  return useMemo(() => {
+    const projectCounts = new Map<string, number>();
+    for (const { organization: owner, project } of locations.values()) {
+      if (project.role === 'manager') projectCounts.set(owner.id, (projectCounts.get(owner.id) ?? 0) + 1);
+    }
+
+    const visible: BoardEntry[] = [];
+    for (const board of [...(directory?.boards ?? []), ...(directory?.docs ?? []), ...(directory?.sheets ?? []), ...(directory?.slides ?? [])]) {
+      const location = board.projectId ? locations.get(board.projectId) : undefined;
+      const ownOrganization = location !== undefined && location.organization.id === organizationId;
+      const legacyPersonalBoard = !location && board.ownerId === userId && organizationKind === 'personal';
+      const archived = board.archivedAt !== null && (board.permission === 'owner' || location?.organization.kind === 'team');
+      const boardLocation = location ? `${location.workspace.name} / ${location.project.name}` : sharedBoard;
+
+      if (activeProject) {
+        if (archived !== (collectionView === 'archive') || board.projectId !== activeProject.id) continue;
+      } else if (collectionView === 'archive') {
+        if (!archived || (!ownOrganization && !legacyPersonalBoard)) continue;
+      } else {
+        if (archived) continue;
+        if (collectionView === 'favorites' && !board.favorite) continue;
+        if (collectionView === 'shared' && (board.permission === 'owner' || location)) continue;
+        if (collectionView === 'recent' && !ownOrganization && !legacyPersonalBoard) continue;
+      }
+
+      visible.push({
+        board,
+        location: location
+          ? (ownOrganization ? boardLocation : `${location.organization.name} / ${location.project.name}`)
+          : (legacyPersonalBoard ? personalDrafts : boardLocation),
+        canMove: board.permission === 'owner' && location !== undefined
+          && (projectCounts.get(location.organization.id) ?? 0) > 1,
+      });
+    }
+
+    return visible.sort((a, b) => sort === 'name'
+      ? collator.compare(a.board.name, b.board.name)
+      : Date.parse(b.board.updatedAt) - Date.parse(a.board.updatedAt));
+  }, [activeProject, collator, collectionView, directory, locations, organizationId, organizationKind, personalDrafts, sharedBoard, sort, userId]);
+}
+
 export default function WorkspaceDashboard({ user, onLogout }: WorkspaceDashboardProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -231,55 +292,21 @@ export default function WorkspaceDashboard({ user, onLogout }: WorkspaceDashboar
   const search = query.trim();
   const showAreaHome = !activeProject && view === 'recent' && !search;
   const showBoardTools = !workshopHome && !search;
-  const projectsByTeam = new Map<string, Project[]>();
-  for (const { organization: owner, project } of locations.values()) {
-    if (owner.kind !== 'team') continue;
-    const projects = projectsByTeam.get(owner.id) ?? [];
-    projects.push(project);
-    projectsByTeam.set(owner.id, projects);
-  }
+  const projectsByTeam = useMemo(() => {
+    const byTeam = new Map<string, Project[]>();
+    for (const { organization: owner, project } of locations.values()) {
+      if (owner.kind === 'team') byTeam.set(owner.id, [...byTeam.get(owner.id) ?? [], project]);
+    }
+    return byTeam;
+  }, [locations]);
   const personalProjects = (directory?.projects ?? noProjects)
     .filter(project => locations.get(project.id)?.organization.id === personal?.id);
 
-  const entries = useMemo(() => {
-    const projectCounts = new Map<string, number>();
-    for (const { organization: owner, project } of locations.values()) {
-      if (project.role === 'manager') projectCounts.set(owner.id, (projectCounts.get(owner.id) ?? 0) + 1);
-    }
-
-    const visible: BoardEntry[] = [];
-    for (const board of [...(directory?.boards ?? []), ...(directory?.docs ?? []), ...(directory?.sheets ?? []), ...(directory?.slides ?? [])]) {
-      const location = board.projectId ? locations.get(board.projectId) : undefined;
-      const ownOrganization = location !== undefined && location.organization.id === organization?.id;
-      const legacyPersonalBoard = !location && board.ownerId === user.id && organization?.kind === 'personal';
-      const archived = board.archivedAt !== null && (board.permission === 'owner' || location?.organization.kind === 'team');
-      const boardLocation = location ? `${location.workspace.name} / ${location.project.name}` : text.sharedBoard;
-
-      if (activeProject) {
-        if (archived !== (collectionView === 'archive') || board.projectId !== activeProject.id) continue;
-      } else if (collectionView === 'archive') {
-        if (!archived || (!ownOrganization && !legacyPersonalBoard)) continue;
-      } else {
-        if (archived) continue;
-        if (collectionView === 'favorites' && !board.favorite) continue;
-        if (collectionView === 'shared' && (board.permission === 'owner' || location)) continue;
-        if (collectionView === 'recent' && !ownOrganization && !legacyPersonalBoard) continue;
-      }
-
-      visible.push({
-        board,
-        location: location
-          ? (ownOrganization ? boardLocation : `${location.organization.name} / ${location.project.name}`)
-          : (legacyPersonalBoard ? text.personalDrafts : boardLocation),
-        canMove: board.permission === 'owner' && location !== undefined
-          && (projectCounts.get(location.organization.id) ?? 0) > 1,
-      });
-    }
-
-    return visible.sort((a, b) => sort === 'name'
-      ? collator.compare(a.board.name, b.board.name)
-      : Date.parse(b.board.updatedAt) - Date.parse(a.board.updatedAt));
-  }, [activeProject, collator, collectionView, directory, locations, organization?.id, organization?.kind, sort, text.personalDrafts, text.sharedBoard, user.id]);
+  const entries = useBoardEntries({
+    directory, locations, activeProject, collectionView, organizationId: activeOrganizationId,
+    organizationKind: organization?.kind, userId: user.id, sort, collator,
+    personalDrafts: text.personalDrafts, sharedBoard: text.sharedBoard,
+  });
 
   function closeMobileNav() {
     setMobileNavOpen(false);
@@ -512,10 +539,16 @@ export default function WorkspaceDashboard({ user, onLogout }: WorkspaceDashboar
           : activeProject?.name ?? (showAreaHome ? (teamMode ? organization?.name ?? (organizationId ? 'Team Unavailable' : teamText.noTeams) : teamText.personal) : text[collectionView]);
   const empty = text.empty[activeProject ? 'recent' : collectionView];
   const firstWorkspace = organizationWorkspaces.find(item => item.isDefault) ?? organizationWorkspaces[0];
+  // Plain data for rendering; runPrimaryAction does the work on click.
   const primaryAction = activeProject ? null
-    : firstWorkspace ? { label: text.newProject, run: () => addProject(firstWorkspace) }
-      : organization && canAddWorkspace ? { label: text.newWorkspace, run: addWorkspace }
-        : teamMode && !organization ? { label: teamText.newTeam, run: addOrganization } : null;
+    : firstWorkspace ? { label: text.newProject, kind: 'project' as const }
+      : organization && canAddWorkspace ? { label: text.newWorkspace, kind: 'workspace' as const }
+        : teamMode && !organization ? { label: teamText.newTeam, kind: 'team' as const } : null;
+  function runPrimaryAction() {
+    if (primaryAction?.kind === 'project' && firstWorkspace) addProject(firstWorkspace);
+    else if (primaryAction?.kind === 'workspace') addWorkspace();
+    else if (primaryAction?.kind === 'team') addOrganization();
+  }
   const scope = !showBoardTools ? undefined : view === 'shared' || view === 'favorites' ? text.allOrganizations
     : selectedLocation && activeProject ? selectedLocation.organization.name
       : view === 'archive' ? organization?.name : undefined;
@@ -615,7 +648,7 @@ export default function WorkspaceDashboard({ user, onLogout }: WorkspaceDashboar
                 onImportPresentation={() => setImportTarget({ kind: 'slides', project: activeProject })} />}
               {!activeProject && (!showAreaHome || !teamMode) && <button type="button" className="workshop-icon-button" aria-label={text.importBoard}
                 title={text.importBoard} aria-expanded={showImport} onClick={() => setShowImport(open => !open)}><WorkshopIcon name="import" /></button>}
-              {primaryAction && view === 'recent' && <button type="button" className="workshop-button workshop-button-primary" onClick={primaryAction.run}
+              {primaryAction && view === 'recent' && <button type="button" className="workshop-button workshop-button-primary" onClick={runPrimaryAction}
                 aria-label={primaryAction.label} title={primaryAction.label}><WorkshopIcon name="plus" /><span>{primaryAction.label}</span></button>}
             </div>
           )}
@@ -711,7 +744,7 @@ export default function WorkspaceDashboard({ user, onLogout }: WorkspaceDashboar
                   <h2>{activeProject ? 'No files yet' : empty.title}</h2>
                   <p>{activeProject && defaultProject ? 'Create or import a file in this project.' : activeProject ? 'Project files will appear here.' : empty.description}</p>
                   {primaryAction && (activeProject || view === 'recent') && (
-                    <button type="button" className="workshop-button workshop-button-secondary" onClick={primaryAction.run}>
+                    <button type="button" className="workshop-button workshop-button-secondary" onClick={runPrimaryAction}>
                       <WorkshopIcon name="plus" /> {primaryAction.label}
                     </button>
                   )}

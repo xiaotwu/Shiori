@@ -265,6 +265,9 @@ export default function ShioriCanvas({
   useLayoutEffect(() => {
     if (!canUseBoard) return;
     const images = new BoardImages(boardId);
+    // The cache holds fetches and object URLs, so it lives exactly as long
+    // as this effect and is handed to render from here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- external resource lifecycle
     setBoardImages(images);
     return () => images.dispose();
   }, [boardId, userId, canUseBoard]);
@@ -499,15 +502,16 @@ export default function ShioriCanvas({
   }, [selectedIds, elements]);
   
   // File info
+  const [openedAt] = useState(Date.now);
   const fileInfo = useMemo(() => ({
     id: boardId,
     name: boardName,
-    createdAt: new Date(Date.now() - 7 * 24 * 3600000),
-    updatedAt: new Date(),
+    createdAt: new Date(openedAt - 7 * 24 * 3600000),
+    updatedAt: new Date(openedAt),
     createdBy: currentUsername,
     size: '2.4 KB',
     elementsCount: elements.length,
-  }), [boardId, boardName, currentUsername, elements.length]);
+  }), [boardId, boardName, currentUsername, elements.length, openedAt]);
 
   const handleRemoteElementsChanged = useCallback(() => {
     setElements(elementStoreRef.current.getElements());
@@ -516,7 +520,7 @@ export default function ShioriCanvas({
   const legacyCollaboration = useCollaboration({
     roomId: boardId,
     userId,
-    elementStore: elementStoreRef.current,
+    elementStore,
     onElementsChanged: handleRemoteElementsChanged,
     enabled: isLegacy && legacyReady,
   });
@@ -641,11 +645,10 @@ export default function ShioriCanvas({
     }
   }, [boardId]);
 
-  useEffect(() => {
-    if (showShareDialog && isLegacy) {
-      void loadShareSettings();
-    }
-  }, [isLegacy, loadShareSettings, showShareDialog]);
+  const openShareDialog = useCallback(() => {
+    setShowShareDialog(true);
+    if (isLegacy) void loadShareSettings();
+  }, [isLegacy, loadShareSettings]);
 
   const handleChangeLinkPermission = useCallback(async (permission: LinkPermission) => {
     const previousPermission = shareLinkPermission;
@@ -738,11 +741,19 @@ export default function ShioriCanvas({
     });
   }, [isLegacy, isV2, markDirty, queueGeometry, submit]);
 
+  // Each legacy load starts from a blank, not-ready board.
+  const legacyLoad = isLegacy ? JSON.stringify([boardId, legacyReload, userId]) : null;
+  const [startedLoad, setStartedLoad] = useState(legacyLoad);
+  if (startedLoad !== legacyLoad) {
+    setStartedLoad(legacyLoad);
+    if (legacyLoad) {
+      setLegacyReady(false);
+      setBoardLoadError(null);
+    }
+  }
   useEffect(() => {
     if (!isLegacy) return;
     let cancelled = false;
-    setLegacyReady(false);
-    setBoardLoadError(null);
     const loadBoardFromDatabase = async () => {
       try {
         const [data, room] = await Promise.all([loadBoard(boardId), getRoom(boardId)]);
@@ -775,13 +786,16 @@ export default function ShioriCanvas({
   }, [boardId, isLegacy, legacyReload, userId]);
 
   const visibleIds = useMemo(() => new Set([...elements, ...stamps].map(record => record.id)), [elements, stamps]);
-  useEffect(() => {
+  // Selection and editing only keep records that are still on the board.
+  const [prunedFor, setPrunedFor] = useState({ canEdit, visibleIds });
+  if (prunedFor.canEdit !== canEdit || prunedFor.visibleIds !== visibleIds) {
+    setPrunedFor({ canEdit, visibleIds });
     setSelectedIds(ids => {
       if ([...ids].every(id => visibleIds.has(id))) return ids;
       return new Set([...ids].filter(id => visibleIds.has(id)));
     });
     setEditingId(id => canEdit && id && visibleIds.has(id) ? id : null);
-  }, [canEdit, visibleIds]);
+  }
   
   // Convert screen coordinates to canvas coordinates
   const screenToCanvas = useCallback(
@@ -1336,7 +1350,10 @@ export default function ShioriCanvas({
     }
   }, [applyDocument, cancelDragCreate, cancelDrawing, clearGeometry, endDragMove, endErasingHook, isV2, setSelectionBox]);
 
+  // A new page, tool or sync epoch ends any gesture in progress. The gesture
+  // hooks keep pointer state in refs, so this cannot run during render.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets ref-backed gesture hooks
     cancelCanvasGesture();
   }, [boardSync.epoch, currentPageId, currentTool, cancelCanvasGesture]);
 
@@ -1645,34 +1662,41 @@ export default function ShioriCanvas({
   };
   
   // Command palette commands
+  // Viewers get navigation, copy, view, share and help; editors get all.
   const commands = useMemo(() => [
     { id: 'select', label: 'Cursor tool', category: 'Tools', shortcut: 'V', action: () => setCurrentTool('select') },
     { id: 'pan', label: 'Pan tool', category: 'Tools', shortcut: 'H', action: () => setCurrentTool('pan') },
-    { id: 'sticky', label: 'Sticky note', category: 'Tools', shortcut: 'S', action: () => setCurrentTool('sticky') },
-    { id: 'shape', label: 'Shape tool', category: 'Tools', shortcut: 'R', action: () => setCurrentTool('shape') },
-    { id: 'text', label: 'Text tool', category: 'Tools', shortcut: 'T', action: () => setCurrentTool('text') },
-    { id: 'connector', label: 'Connector', category: 'Tools', shortcut: 'C', action: () => setCurrentTool('connector') },
-    { id: 'draw', label: 'Pen tool', category: 'Tools', shortcut: 'P', action: () => setCurrentTool('draw') },
-    { id: 'marker', label: 'Marker tool', category: 'Tools', shortcut: 'M', action: () => setCurrentTool('marker') },
-    { id: 'stamp', label: 'Stamp tool', category: 'Tools', shortcut: 'E', action: () => setCurrentTool('stamp') },
-    { id: 'eraser', label: 'Eraser tool', category: 'Tools', shortcut: 'X', action: () => setCurrentTool('eraser') },
-    { id: 'frame', label: 'Frame tool', category: 'Tools', shortcut: 'F', action: () => setCurrentTool('frame') },
-    { id: 'undo', label: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: undo },
-    { id: 'redo', label: 'Redo', category: 'Edit', shortcut: 'Ctrl+Shift+Z', action: redo },
+    ...(canEdit ? [
+      { id: 'sticky', label: 'Sticky note', category: 'Tools', shortcut: 'S', action: () => setCurrentTool('sticky') },
+      { id: 'shape', label: 'Shape tool', category: 'Tools', shortcut: 'R', action: () => setCurrentTool('shape') },
+      { id: 'text', label: 'Text tool', category: 'Tools', shortcut: 'T', action: () => setCurrentTool('text') },
+      { id: 'connector', label: 'Connector', category: 'Tools', shortcut: 'C', action: () => setCurrentTool('connector') },
+      { id: 'draw', label: 'Pen tool', category: 'Tools', shortcut: 'P', action: () => setCurrentTool('draw') },
+      { id: 'marker', label: 'Marker tool', category: 'Tools', shortcut: 'M', action: () => setCurrentTool('marker') },
+      { id: 'stamp', label: 'Stamp tool', category: 'Tools', shortcut: 'E', action: () => setCurrentTool('stamp') },
+      { id: 'eraser', label: 'Eraser tool', category: 'Tools', shortcut: 'X', action: () => setCurrentTool('eraser') },
+      { id: 'frame', label: 'Frame tool', category: 'Tools', shortcut: 'F', action: () => setCurrentTool('frame') },
+      { id: 'undo', label: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: undo },
+      { id: 'redo', label: 'Redo', category: 'Edit', shortcut: 'Ctrl+Shift+Z', action: redo },
+    ] : []),
     { id: 'copy', label: 'Copy', category: 'Edit', shortcut: 'Ctrl+C', action: copySelected },
-    { id: 'paste', label: 'Paste', category: 'Edit', shortcut: 'Ctrl+V', action: pasteElements },
-    { id: 'duplicate', label: 'Duplicate', category: 'Edit', shortcut: 'Ctrl+D', action: duplicateSelected },
+    ...(canEdit ? [
+      { id: 'paste', label: 'Paste', category: 'Edit', shortcut: 'Ctrl+V', action: pasteElements },
+      { id: 'duplicate', label: 'Duplicate', category: 'Edit', shortcut: 'Ctrl+D', action: duplicateSelected },
+    ] : []),
     { id: 'selectAll', label: 'Select all', category: 'Edit', shortcut: 'Ctrl+A', action: selectAll },
-    { id: 'delete', label: 'Delete selection', category: 'Edit', shortcut: 'Del', action: deleteSelected },
+    ...(canEdit ? [
+      { id: 'delete', label: 'Delete selection', category: 'Edit', shortcut: 'Del', action: deleteSelected },
+    ] : []),
     { id: 'zoomIn', label: 'Zoom in', category: 'View', shortcut: 'Ctrl++', action: handleZoomIn },
     { id: 'zoomOut', label: 'Zoom out', category: 'View', shortcut: 'Ctrl+-', action: handleZoomOut },
     { id: 'zoomReset', label: 'Reset zoom', category: 'View', shortcut: 'Ctrl+0', action: handleZoomReset },
     { id: 'zoomFit', label: 'Zoom to fit', category: 'View', shortcut: 'Ctrl+1', action: handleZoomFit },
     { id: 'toggleGrid', label: 'Toggle grid', category: 'View', action: () => setShowGrid((g) => !g) },
-    { id: 'share', label: 'Share...', category: 'File', action: () => setShowShareDialog(true) },
+    { id: 'share', label: 'Share...', category: 'File', action: openShareDialog },
     { id: 'help', label: 'Help & shortcuts', category: 'Help', shortcut: '?', action: () => setShowHelpPanel(true) },
-  ].filter(command => canEdit || ['select', 'pan', 'copy', 'selectAll', 'share', 'help'].includes(command.id) || command.category === 'View'),
-  [canEdit, undo, redo, copySelected, pasteElements, duplicateSelected, selectAll, deleteSelected, handleZoomIn, handleZoomOut, handleZoomReset, handleZoomFit]);
+  ],
+  [canEdit, undo, redo, copySelected, pasteElements, duplicateSelected, selectAll, deleteSelected, handleZoomIn, handleZoomOut, handleZoomReset, handleZoomFit, openShareDialog]);
 
   if (boardSync.resourceKind && boardSync.resourceKind !== 'board') {
     return <Navigate replace to={`/${boardSync.resourceKind}/${encodeURIComponent(boardId)}${window.location.search}`} />;
@@ -1713,7 +1737,7 @@ export default function ShioriCanvas({
           setReviewPickingPoint(false);
           setShowFiles(open => !open);
         } : undefined}
-        onShare={() => setShowShareDialog(true)}
+        onShare={openShareDialog}
         commentsOpen={showReview}
         onOpenComments={isV2 && canUseBoard ? () => {
           setShowVersions(false);

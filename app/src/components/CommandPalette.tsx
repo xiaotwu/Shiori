@@ -44,18 +44,18 @@ export default function CommandPalette({ isOpen, onClose, commands }: CommandPal
     return groups;
   }, [filteredCommands]);
 
-  // Reset selection when search changes
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [search]);
-
-  // Focus input when opened
-  useEffect(() => {
+  // Opening the palette starts a fresh search.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setSearch('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 0);
     }
+  }
+
+  useEffect(() => {
+    if (isOpen) setTimeout(() => inputRef.current?.focus(), 0);
   }, [isOpen]);
 
   // Handle keyboard navigation
@@ -121,7 +121,7 @@ export default function CommandPalette({ isOpen, onClose, commands }: CommandPal
               ref={inputRef}
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setSelectedIndex(0); }}
               placeholder="Search actions..."
               className="flex-1 text-sm outline-none bg-transparent" style={{ color: 'var(--text-primary)' }}
             />

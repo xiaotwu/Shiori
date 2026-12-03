@@ -49,7 +49,6 @@ export default function StopwatchWidget({ x, y, data, editable, onUpdate, onDele
 
   useEffect(() => {
     if (!running) return;
-    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 50);
     return () => window.clearInterval(timer);
   }, [running]);

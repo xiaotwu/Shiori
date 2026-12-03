@@ -174,13 +174,16 @@ export function ProfileSettingsDialog({
     '#22D3EE', '#60A5FA', '#A78BFA', '#F472B6', '#FB7185',
   ];
 
-  useEffect(() => {
+  // Opening the dialog, or new saved values, discard unsaved edits.
+  const [shown, setShown] = useState({ isOpen, username, color, avatarUrl });
+  if (shown.isOpen !== isOpen || shown.username !== username || shown.color !== color || shown.avatarUrl !== avatarUrl) {
+    setShown({ isOpen, username, color, avatarUrl });
     setTempUsername(username);
     setTempColor(color);
     setTempAvatarUrl(avatarUrl || '');
     setAvatarPreview(avatarUrl || null);
     setError(null);
-  }, [username, color, avatarUrl, isOpen]);
+  }
 
   if (!isOpen) return null;
 

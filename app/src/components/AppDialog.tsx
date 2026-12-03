@@ -155,13 +155,14 @@ export function TextInputDialog({
   onClose,
 }: TextInputDialogProps) {
   const [value, setValue] = useState(initialValue);
+  const [shown, setShown] = useState({ isOpen, initialValue });
   const inputId = useId();
 
-  useEffect(() => {
-    if (isOpen) {
-      setValue(initialValue);
-    }
-  }, [initialValue, isOpen]);
+  // Opening the dialog, or a new starting value, resets what was typed.
+  if (shown.isOpen !== isOpen || shown.initialValue !== initialValue) {
+    setShown({ isOpen, initialValue });
+    if (isOpen) setValue(initialValue);
+  }
 
   const trimmedValue = value.trim();
 

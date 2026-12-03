@@ -30,13 +30,19 @@ export default function TextBox({
   const originalText = useRef<string | null>(null);
   const [localText, setLocalText] = useState(element.text);
 
+  // Editing starts from the element's current text; the textarea only
+  // shows localText while editing.
+  const [wasEditing, setWasEditing] = useState(isEditing);
+  if (wasEditing !== isEditing) {
+    setWasEditing(isEditing);
+    if (isEditing) setLocalText(element.text);
+  }
+
   useEffect(() => {
     if (!isEditing) {
       originalText.current = null;
-      setLocalText(element.text);
     } else if (originalText.current === null) {
       originalText.current = element.text;
-      setLocalText(element.text);
       inputRef.current?.focus();
       inputRef.current?.select();
     }

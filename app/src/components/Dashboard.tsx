@@ -141,7 +141,11 @@ export default function Dashboard({
   const { messages: { workshop: { home: text } } } = useI18n();
   const home = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setAuthMode(initialMode); }, [initialMode]);
+  const [shownMode, setShownMode] = useState(initialMode);
+  if (shownMode !== initialMode) {
+    setShownMode(initialMode);
+    setAuthMode(initialMode);
+  }
   useEffect(() => {
     if (window.location.hash === '#features') document.getElementById('features')?.scrollIntoView();
   }, []);
