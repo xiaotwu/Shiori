@@ -76,14 +76,24 @@ func runDoctor(ctx context.Context, args []string, out io.Writer) error {
 		_ = db.Redis().Close()
 		report(true, "redis", "PING succeeded")
 	}
-	s3Ctx, stopS3 := context.WithTimeout(ctx, 8*time.Second)
-	bucket, err := storage.OpenExistingBucket(s3Ctx, cfg.MinioEndpoint, cfg.MinioAccessKey,
-		cfg.MinioSecretKey, cfg.MinioUseSSL, cfg.MinioBucket)
-	stopS3()
-	if err != nil {
-		report(false, "storage", "bucket check failed. Check the endpoint, bucket, TLS and read access.")
+	var bucket *storage.Bucket
+	if cfg.StorageDir != "" {
+		bucket, err = storage.OpenExistingLocal(cfg.StorageDir)
+		if err != nil {
+			report(false, "storage", "local file storage is unreadable. Check SHIORI_STORAGE_DIR and its owner.")
+		} else {
+			report(true, "storage", "local file storage is readable")
+		}
 	} else {
-		report(true, "storage", "bucket is readable")
+		s3Ctx, stopS3 := context.WithTimeout(ctx, 8*time.Second)
+		bucket, err = storage.OpenExistingBucket(s3Ctx, cfg.MinioEndpoint, cfg.MinioAccessKey,
+			cfg.MinioSecretKey, cfg.MinioUseSSL, cfg.MinioBucket)
+		stopS3()
+		if err != nil {
+			report(false, "storage", "bucket check failed. Check the endpoint, bucket, TLS and read access.")
+		} else {
+			report(true, "storage", "bucket is readable")
+		}
 	}
 	if *audit {
 		if !schemaOK || bucket == nil {

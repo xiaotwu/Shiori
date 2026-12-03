@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -22,8 +23,15 @@ type Config struct {
 	DatabaseURL string
 	RedisURL    string
 
+	// PublicURL is the address people open, such as https://shiori.example.com.
+	PublicURL string
+
 	CorsOrigins    []string
 	TrustedProxies []string
+
+	// StorageDir, when set, keeps uploaded files on local disk instead of
+	// an S3-compatible bucket.
+	StorageDir string
 
 	MinioEndpoint  string
 	MinioAccessKey string
@@ -42,10 +50,27 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("SHIORI_AUTO_MIGRATE must be true or false")
 	}
 
-	// Accept both CORS_ORIGIN and CORS_ORIGINS for compatibility
+	publicURL, err := parsePublicURL(Env("SHIORI_PUBLIC_URL"))
+	if err != nil {
+		return nil, err
+	}
+
+	// Accept both CORS_ORIGIN and CORS_ORIGINS for compatibility. Without
+	// either, the public URL is the one allowed origin.
 	corsOrigins := getEnvList("CORS_ORIGINS", nil)
 	if corsOrigins == nil {
-		corsOrigins = getEnvList("CORS_ORIGIN", []string{"http://localhost:5173"})
+		fallback := []string{"http://localhost:5173"}
+		if publicURL != "" {
+			fallback = []string{publicURL}
+		}
+		corsOrigins = getEnvList("CORS_ORIGIN", fallback)
+	}
+
+	databaseURL := getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/openjam?sslmode=disable")
+	if passwordFile := Env("SHIORI_DATABASE_PASSWORD_FILE"); passwordFile != "" {
+		if databaseURL, err = withPasswordFromFile(databaseURL, passwordFile); err != nil {
+			return nil, err
+		}
 	}
 
 	return &Config{
@@ -54,11 +79,14 @@ func Load() (*Config, error) {
 		Environment: getEnv("ENVIRONMENT", "development"),
 		AutoMigrate: autoMigrate,
 
-		DatabaseURL: getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/openjam?sslmode=disable"),
+		DatabaseURL: databaseURL,
 		RedisURL:    getEnv("REDIS_URL", ""),
 
+		PublicURL:      publicURL,
 		CorsOrigins:    corsOrigins,
 		TrustedProxies: getEnvList("SHIORI_TRUSTED_PROXIES", nil),
+
+		StorageDir: Env("SHIORI_STORAGE_DIR"),
 
 		MinioEndpoint:  getEnv("MINIO_ENDPOINT", "localhost:8333"),
 		MinioAccessKey: getEnv("MINIO_ACCESS_KEY", "minioadmin"),
@@ -70,6 +98,40 @@ func Load() (*Config, error) {
 		MeetingsMediaKey:    getEnv("SHIORI_MEETINGS_MEDIA_KEY", ""),
 		MeetingsMediaSecret: getEnv("SHIORI_MEETINGS_MEDIA_SECRET", ""),
 	}, nil
+}
+
+// parsePublicURL accepts an http(s) origin and returns it without a path.
+func parsePublicURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
+		parsed.User != nil || strings.Trim(parsed.Path, "/") != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("SHIORI_PUBLIC_URL must be an address like https://shiori.example.com")
+	}
+	return parsed.Scheme + "://" + parsed.Host, nil
+}
+
+// withPasswordFromFile replaces the password in a PostgreSQL URL with the
+// contents of a file, so Compose can share a generated secret with the
+// database container without putting it in the environment.
+func withPasswordFromFile(databaseURL, passwordFile string) (string, error) {
+	raw, err := os.ReadFile(passwordFile)
+	if err != nil {
+		return "", fmt.Errorf("read SHIORI_DATABASE_PASSWORD_FILE: %w", err)
+	}
+	password := strings.TrimSpace(string(raw))
+	if password == "" {
+		return "", fmt.Errorf("SHIORI_DATABASE_PASSWORD_FILE is empty")
+	}
+	parsed, err := url.Parse(databaseURL)
+	if err != nil || parsed.User == nil {
+		return "", fmt.Errorf("DATABASE_URL must be a URL with a user name to use SHIORI_DATABASE_PASSWORD_FILE")
+	}
+	parsed.User = url.UserPassword(parsed.User.Username(), password)
+	return parsed.String(), nil
 }
 
 // Env resolves a Shiori setting and the environment name used by older deployments.

@@ -37,7 +37,8 @@ WORKDIR /app
 RUN apk add --no-cache font-noto-cjk=0_git20220127-r1
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=backend-build /shiori-server /usr/local/bin/shiori
-RUN ln -s /usr/local/bin/shiori /usr/local/bin/openjam
+RUN ln -s /usr/local/bin/shiori /usr/local/bin/openjam \
+    && mkdir -p /data && chown 10001:10001 /data
 USER 10001:10001
 EXPOSE 8080
 

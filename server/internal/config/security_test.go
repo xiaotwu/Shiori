@@ -31,3 +31,15 @@ func TestInsecureDefaults(t *testing.T) {
 		t.Fatalf("hardened config reported %v", issues)
 	}
 }
+
+func TestLocalStorageIgnoresSampleBucketCredentials(t *testing.T) {
+	local := &Config{
+		DatabaseURL:    "postgres://shiori:3f9a1c@postgres:5432/shiori",
+		StorageDir:     "/data/files",
+		MinioAccessKey: "minioadmin",
+		MinioSecretKey: "minioadmin",
+	}
+	if issues := local.InsecureDefaults(); len(issues) != 0 {
+		t.Fatalf("local storage reported %v", issues)
+	}
+}
