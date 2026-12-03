@@ -58,6 +58,11 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if cfg.Environment == "production" {
+		for _, issue := range cfg.InsecureDefaults() {
+			log.Printf("Warning: %s. Run shiori doctor before serving real users.", issue)
+		}
+	}
 	startupCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	if err := db.InitContext(startupCtx, cfg.DatabaseURL); err != nil {
@@ -169,7 +174,7 @@ func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfi
 	// deep links reachable and lets NoRoute serve the SPA shell.
 	r.RedirectTrailingSlash = false
 	r.RedirectFixedPath = false
-	handler.InitWebSocket(cfg.CorsOrigins)
+	handler.InitWebSocket(cfg.CorsOrigins, cfg.Environment)
 	handler.SetCookieSecurity(cfg.Environment)
 
 	// Per-IP rate limiters: a strict one for auth endpoints (brute-force

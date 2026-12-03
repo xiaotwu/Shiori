@@ -51,3 +51,6 @@ Private image requests and document sync each have a separate budget of 30 reque
 3. **Set unique credentials** for PostgreSQL and object storage.
 4. **Use Redis** for session caching and multi-server collaboration.
 5. **Protect instance backups** because they contain account data and active sessions. Follow the [operations guide](./operations.md).
+6. **Run `shiori doctor`** after each change. In production it fails the `security` check while PostgreSQL or object storage still use the sample credentials (`postgres`, `minioadmin`) or `CORS_ORIGINS` contains `*`, and the API logs the same warnings at startup.
+
+WebSockets accept only same-host pages and the exact `CORS_ORIGINS` entries; a `*` entry is ignored for them. In production the legacy board socket reads the session from the cookie or an `Authorization` header, never from a `token` query parameter.

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/xiaotwu/shiori/server/internal/assets"
@@ -92,6 +93,15 @@ func runDoctor(ctx context.Context, args []string, out io.Writer) error {
 		} else {
 			report(true, "private-images", fmt.Sprintf("verified=%d SHA-256", checked))
 		}
+	}
+	if cfg.Environment == "production" {
+		if issues := cfg.InsecureDefaults(); len(issues) > 0 {
+			report(false, "security", strings.Join(issues, "; ")+". See the security guide.")
+		} else {
+			report(true, "security", "no sample credentials or open origins")
+		}
+	} else {
+		skip("security", "ENVIRONMENT is not production")
 	}
 	if failed {
 		return errors.New("Shiori self-check failed")

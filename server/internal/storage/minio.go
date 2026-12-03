@@ -85,11 +85,9 @@ func OpenExistingBucket(ctx context.Context, endpoint, accessKey, secretKey stri
 	}
 	listCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	for item := range target.client.ListObjects(listCtx, target.name, minio.ListObjectsOptions{MaxKeys: 1}) {
-		if item.Err != nil {
-			return nil, item.Err
-		}
-		break
+	// One listed key (or none) proves read access; cancel stops the listing.
+	if item, ok := <-target.client.ListObjects(listCtx, target.name, minio.ListObjectsOptions{MaxKeys: 1}); ok && item.Err != nil {
+		return nil, item.Err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

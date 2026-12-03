@@ -16,26 +16,37 @@ import (
 // allowedOrigins is set by InitWebSocket from the config's CorsOrigins.
 var allowedOrigins []string
 
-// InitWebSocket configures the WebSocket upgrader with the allowed CORS origins.
-func InitWebSocket(origins []string) {
+// allowQueryToken lets the legacy socket read the session token from the URL.
+// Only cross-origin development needs it; a token in a URL can end up in
+// proxy and access logs, so production accepts the cookie or a header only.
+var allowQueryToken = true
+
+// InitWebSocket configures the WebSocket upgraders with the allowed CORS
+// origins and the deployment environment.
+func InitWebSocket(origins []string, environment string) {
 	allowedOrigins = origins
+	allowQueryToken = environment != "production"
+}
+
+// checkSocketOrigin accepts same-host pages and the exact configured origins.
+// A "*" entry is not honoured: these sockets carry the session cookie.
+func checkSocketOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" || origin == "http://"+r.Host || origin == "https://"+r.Host {
+		return true
+	}
+	for _, allowed := range allowedOrigins {
+		if allowed == origin {
+			return true
+		}
+	}
+	return false
 }
 
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		if origin == "" || origin == "http://"+r.Host || origin == "https://"+r.Host {
-			return true
-		}
-		for _, allowed := range allowedOrigins {
-			if allowed == "*" || allowed == origin {
-				return true
-			}
-		}
-		return false
-	},
+	CheckOrigin:     checkSocketOrigin,
 }
 
 func HandleWebSocket(hub *ws.Hub, c *gin.Context) {
@@ -44,7 +55,7 @@ func HandleWebSocket(hub *ws.Hub, c *gin.Context) {
 	if cookie, err := c.Cookie(middleware.SessionCookieName); err == nil && cookie != "" {
 		token = cookie
 	}
-	if token == "" {
+	if token == "" && allowQueryToken {
 		token = c.Query("token")
 	}
 	if token == "" {
@@ -82,18 +93,6 @@ func HandleDocumentWebSocket(hub *ws.Hub, c *gin.Context) {
 	}
 	socketUpgrader := upgrader
 	socketUpgrader.HandshakeTimeout = 3 * time.Second
-	socketUpgrader.CheckOrigin = func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		if origin == "" || origin == "http://"+r.Host || origin == "https://"+r.Host {
-			return true
-		}
-		for _, allowed := range allowedOrigins {
-			if allowed == origin {
-				return true
-			}
-		}
-		return false
-	}
 	upgradeWebSocket(hub, c, socketUpgrader, user, session.Token)
 }
 

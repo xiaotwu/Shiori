@@ -141,6 +141,12 @@ jobs:
             exit 1
           fi
 
+      - name: Run staticcheck
+        working-directory: server
+        env:
+          GOTOOLCHAIN: local
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+
       - name: Check for reachable Go vulnerabilities
         working-directory: server
         env:
