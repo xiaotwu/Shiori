@@ -18,7 +18,7 @@ Use the [Meetings overlay](./meetings.md#enable-media) to add the private audio,
 
 <a id="local-deployment"></a>
 
-For a pilot deployment, copy `.env.example` to a protected environment file and replace the sample credentials. Use a fixed Compose project name and record the exact application image. For an HTTPS deployment, put a reverse proxy in front of Shiori, configure it to forward WebSocket traffic, set `ENVIRONMENT=production`, and set `CORS_ORIGINS` to the HTTPS origin. Set PostgreSQL credentials with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. When credentials contain URI delimiters or PostgreSQL is external, provide a `DATABASE_URL` with properly encoded credentials.
+For a pilot deployment, copy `.env.example` to a protected environment file and replace the sample credentials. Use a fixed Compose project name and record the exact application image. For an HTTPS deployment, put a reverse proxy in front of Shiori, configure it to forward WebSocket traffic, set `ENVIRONMENT=production`, set `CORS_ORIGINS` to the HTTPS origin, and set `SHIORI_TRUSTED_PROXIES` to the address the proxy reaches the API from so rate limits apply per client. Set PostgreSQL credentials with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. When credentials contain URI delimiters or PostgreSQL is external, provide a `DATABASE_URL` with properly encoded credentials.
 
 ## Build from source
 
