@@ -36,6 +36,11 @@ export const workshop = {
     password: 'Password',
     processing: 'Processing…',
     error: 'Could not complete authentication.',
+    setupTitle: 'Set up Shiori',
+    setupIntro: 'Create the first account. It becomes the administrator of this Shiori.',
+    setupAction: 'Create administrator account',
+    inviteOnly: 'New accounts need an invitation. Open the invitation link you received, or ask a teammate to invite you.',
+    invited: 'You were invited. Create an account with the email the invitation was sent to.',
   },
   account: {
     title: 'Account settings',

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { User } from '../../lib/api';
 import type { useTheme } from '../../lib/useTheme';
 import { useI18n } from '../../i18n';
@@ -24,7 +25,8 @@ const themeOptions: Array<{ value: ThemeControls['theme']; icon: WorkshopIconNam
 export default function AccountPopover({
   user, onLogout, theme, setTheme, side = 'below', expanded = false,
 }: AccountPopoverProps) {
-  const { messages: { workshop: { account: text, auth, dialog } } } = useI18n();
+  const { messages: { workshop: { account: text, auth, dialog }, admin } } = useI18n();
+  const navigate = useNavigate();
   const { saveProfile } = useAuth();
   const { appearance, updateAppearance } = useAppearance(user?.id);
   const [open, setOpen] = useState(false);
@@ -184,6 +186,11 @@ export default function AccountPopover({
               }}
             >
               <WorkshopIcon name="pencil" /> {text.editProfile}
+            </button>
+          )}
+          {user?.instanceAdmin && !editing && (
+            <button type="button" className="shell-account-signout" onClick={() => { setOpen(false); navigate('/admin'); }}>
+              <WorkshopIcon name="settings" /> {admin.open}
             </button>
           )}
           {user && onLogout && !editing && (

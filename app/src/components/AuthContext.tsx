@@ -9,7 +9,7 @@ interface AuthContextType {
   loading: boolean;
   isLoading: boolean; // Alias for loading
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string, invitation?: string) => Promise<void>;
   logout: () => Promise<boolean>;
   saveProfile: (displayName: string, avatarColor: string) => Promise<void>;
   isAuthenticated: boolean;
@@ -31,8 +31,8 @@ function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const { user } = await getMe();
-        if (!disposed && getToken() === token) setUser(user);
+        const { user, instanceAdmin } = await getMe();
+        if (!disposed && getToken() === token) setUser({ ...user, instanceAdmin });
       } catch (error) {
         if (!disposed && getToken() === token && error instanceof ApiError && error.status === 401) clearToken();
       } finally {
@@ -54,20 +54,31 @@ function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const { user } = await apiLogin(email, password);
-    setUser(user);
+  // Sign-in responses carry the account; /api/me adds whether it administers
+  // this instance. Failing to learn that only hides the admin entry.
+  const withRole = useCallback(async (user: User): Promise<User> => {
+    try {
+      const { instanceAdmin } = await getMe();
+      return { ...user, instanceAdmin };
+    } catch {
+      return user;
+    }
   }, []);
 
-  const register = useCallback(async (email: string, password: string, displayName: string) => {
-    const { user } = await apiRegister(email, password, displayName);
-    setUser(user);
-  }, []);
+  const login = useCallback(async (email: string, password: string) => {
+    const { user } = await apiLogin(email, password);
+    setUser(await withRole(user));
+  }, [withRole]);
+
+  const register = useCallback(async (email: string, password: string, displayName: string, invitation = '') => {
+    const { user } = await apiRegister(email, password, displayName, invitation);
+    setUser(await withRole(user));
+  }, [withRole]);
 
   const saveProfile = useCallback(async (displayName: string, avatarColor: string) => {
     const token = getToken();
     const { user: updated } = await updateProfile(displayName, avatarColor);
-    if (getToken() === token) setUser(current => current?.id === updated.id ? updated : current);
+    if (getToken() === token) setUser(current => current?.id === updated.id ? { ...updated, instanceAdmin: current.instanceAdmin } : current);
   }, []);
 
   const logout = useCallback(async () => {

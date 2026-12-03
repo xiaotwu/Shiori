@@ -7,6 +7,8 @@ export interface User {
   avatarColor: string;
   createdAt: string;
   updatedAt: string;
+  /** Set from /api/me: the account manages this Shiori instance. */
+  instanceAdmin?: boolean;
 }
 
 export interface Room {
@@ -150,11 +152,12 @@ export async function requestResponse(endpoint: string, options: RequestInit = {
 export async function register(
   email: string,
   password: string,
-  displayName: string
+  displayName: string,
+  invitation = '',
 ): Promise<AuthResponse> {
   const data = await request<AuthResponse>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email, password, displayName }),
+    body: JSON.stringify({ email, password, displayName, invitation }),
   });
   setToken(data.token);
   return data;
@@ -175,8 +178,84 @@ export async function logout(): Promise<void> {
   if (getToken() === token) clearToken();
 }
 
-export async function getMe(): Promise<{ user: User }> {
+export async function getMe(): Promise<{ user: User; instanceAdmin?: boolean }> {
   return request('/api/me');
+}
+
+export type RegistrationMode = 'open' | 'invite';
+
+export interface InstanceStatus {
+  setupRequired: boolean;
+  registration: RegistrationMode;
+}
+
+export async function getInstance(): Promise<InstanceStatus> {
+  return request('/api/instance');
+}
+
+export interface AdminCheck {
+  name: string;
+  status: 'ok' | 'warn' | 'fail';
+  detail: string;
+}
+
+export interface BackupRecord {
+  id: string;
+  trigger: 'schedule' | 'manual';
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  fileName?: string;
+  sizeBytes?: number;
+  error?: string;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+export interface AdminOverview {
+  registration: RegistrationMode;
+  checks: AdminCheck[];
+  backups: { enabled: boolean; interval: string; keep: number; history: BackupRecord[] | null };
+}
+
+export interface InstanceMember {
+  id: string;
+  email: string;
+  displayName: string;
+  instanceAdmin: boolean;
+  createdAt: string;
+}
+
+export async function getAdminOverview(): Promise<AdminOverview> {
+  return request('/api/admin/overview');
+}
+
+export async function setRegistrationMode(registration: RegistrationMode): Promise<void> {
+  await request('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ registration }) });
+}
+
+export async function getInstanceMembers(): Promise<InstanceMember[]> {
+  return (await request<{ members: InstanceMember[] }>('/api/admin/members')).members;
+}
+
+export async function setInstanceAdmin(userId: string, admin: boolean): Promise<void> {
+  await request(`/api/admin/members/${encodeURIComponent(userId)}/admin`, { method: 'PUT', body: JSON.stringify({ admin }) });
+}
+
+export async function requestBackup(): Promise<BackupRecord> {
+  return request('/api/admin/backups', { method: 'POST' });
+}
+
+/** Downloads a finished backup through the authenticated API. */
+export async function downloadBackup(backup: BackupRecord): Promise<void> {
+  const response = await requestResponse(`/api/admin/backups/${encodeURIComponent(backup.id)}/download`);
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = backup.fileName ?? 'shiori-backup.tar.gz';
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 }
 
 export async function updateProfile(

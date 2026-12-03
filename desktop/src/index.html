@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shiori</title>
+  <link rel="stylesheet" href="connect.css" />
+  <script type="module" src="connect.js"></script>
+</head>
+<body>
+  <main>
+    <picture>
+      <source srcset="mark-dark.svg" media="(prefers-color-scheme: dark)" />
+      <img src="mark-light.svg" alt="" width="44" height="44" />
+    </picture>
+    <h1>Connect to Shiori</h1>
+    <p>Enter the address your team uses to open Shiori in a browser.</p>
+    <form id="connect" novalidate>
+      <label for="server">Server address</label>
+      <input id="server" name="server" type="text" inputmode="url" autocomplete="url"
+        placeholder="https://shiori.example.com" spellcheck="false" required />
+      <p id="message" role="alert" hidden></p>
+      <button type="submit">Connect</button>
+    </form>
+    <p class="hint">Change it later from Server › Change Server…</p>
+  </main>
+</body>
+</html>

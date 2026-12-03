@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/xiaotwu/shiori/server/internal/agent"
+	"github.com/xiaotwu/shiori/server/internal/backup"
 	"github.com/xiaotwu/shiori/server/internal/config"
 	"github.com/xiaotwu/shiori/server/internal/db"
 	"github.com/xiaotwu/shiori/server/internal/handler"
@@ -46,12 +47,19 @@ func run(ctx context.Context, args []string) error {
 	if mode == "doctor" {
 		return runDoctor(ctx, args[1:], os.Stdout)
 	}
-	if mode == "documents" {
+	switch mode {
+	case "documents":
 		if err := validateDocumentArguments(args[1:]); err != nil {
 			return err
 		}
-	} else if len(args) > 1 || (mode != "api" && mode != "all" && mode != "migrate" && mode != "worker") {
-		return fmt.Errorf("usage: shiori-server [api|all|worker|migrate|documents|doctor]")
+	case "admin", "backup", "restore":
+		if err := validateMaintenanceArguments(mode, args[1:]); err != nil {
+			return err
+		}
+	default:
+		if len(args) > 1 || (mode != "api" && mode != "all" && mode != "migrate" && mode != "worker") {
+			return fmt.Errorf("usage: shiori-server [api|all|worker|migrate|documents|doctor|admin|backup|restore]")
+		}
 	}
 
 	cfg, err := config.Load()
@@ -75,6 +83,14 @@ func run(ctx context.Context, args []string) error {
 
 	// "all" runs the API and the worker in one process for a single host.
 	serving := mode == "api" || mode == "all"
+	backupConfig, err := backup.LoadConfig(cfg)
+	if err != nil {
+		return err
+	}
+	// Restore runs before the schema check: it replaces the schema.
+	if mode == "restore" {
+		return runRestore(ctx, backupConfig, args[1:], os.Stdout)
+	}
 	if mode == "migrate" || (serving && cfg.AutoMigrate) {
 		if err := db.MigrateContext(startupCtx); err != nil {
 			return fmt.Errorf("apply database migrations: %w", err)
@@ -88,8 +104,13 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("check database schema (run shiori-server migrate before starting the API): %w", err)
 	}
 	cancel()
-	if mode == "documents" {
+	switch mode {
+	case "documents":
 		return runDocumentCommand(ctx, args[1:], os.Stdout)
+	case "admin":
+		return runAdminCommand(ctx, args[1:], os.Stdout)
+	case "backup":
+		return runBackupCommand(ctx, backupConfig, os.Stdout)
 	}
 	agentConfig, err := agent.LoadConfig()
 	if err != nil {
@@ -113,7 +134,7 @@ func run(ctx context.Context, args []string) error {
 		log.Printf("Object storage ready (bucket %s)", cfg.MinioBucket)
 	}
 	if mode == "worker" {
-		return runWorker(ctx, agentConfig)
+		return runWorker(ctx, agentConfig, backupConfig)
 	}
 
 	// In "all" mode the worker shares this process. It stops with the API,
@@ -125,7 +146,7 @@ func run(ctx context.Context, args []string) error {
 		finished := make(chan struct{})
 		go func() {
 			defer close(finished)
-			result <- runWorker(workerCtx, agentConfig)
+			result <- runWorker(workerCtx, agentConfig, backupConfig)
 		}()
 		defer func() {
 			stopWorker()
@@ -140,6 +161,9 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	handler.InitAdmin(handler.AdminSettings{
+		Backups: backupConfig, StorageDir: cfg.StorageDir, PublicURL: cfg.PublicURL, RedisURL: cfg.RedisURL,
+	})
 	router, err := newRouter(cfg, hub, draining.Load, agentConfig, media)
 	if err != nil {
 		return err
@@ -249,12 +273,14 @@ func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfi
 	// Signed download links for local file storage. The signature is the
 	// authorization, as with an S3 presigned URL.
 	r.GET(storage.SignedPathPrefix+"*key", handler.ServeSignedFile)
+	r.GET("/api/instance", middleware.RateLimit(apiLimiter), handler.GetInstance)
 
 	api := r.Group("/api")
 	api.Use(middleware.AuthRequired(), middleware.RateLimit(apiLimiter))
 	{
 		api.GET("/me", handler.Me)
 		api.PUT("/me", handler.UpdateProfile)
+		handler.RegisterAdminRoutes(api)
 
 		api.POST("/rooms", handler.CreateRoom)
 		api.GET("/rooms", handler.ListRooms)
@@ -367,6 +393,16 @@ func mountFrontend(r *gin.Engine, files fs.FS) {
 				}
 			}
 		}
+		// The service worker must come from the root to control the whole app,
+		// and must not be cached, or browsers would keep an old one.
+		if worker, err := fs.ReadFile(files, "sw.js"); err == nil {
+			serveWorker := func(c *gin.Context) {
+				c.Header("Cache-Control", "no-cache")
+				c.Data(http.StatusOK, "text/javascript; charset=utf-8", worker)
+			}
+			r.GET("/sw.js", serveWorker)
+			r.HEAD("/sw.js", serveWorker)
+		}
 		if manifest, err := fs.ReadFile(files, "manifest.webmanifest"); err == nil {
 			r.GET("/manifest.webmanifest", func(c *gin.Context) {
 				c.Data(http.StatusOK, "application/manifest+json", manifest)
@@ -384,7 +420,7 @@ func mountFrontend(r *gin.Engine, files fs.FS) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Endpoint not found"})
 			return
 		}
-		isAsset := path == "/manifest.webmanifest" || path == "/assets" || path == "/icons" || strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/icons/")
+		isAsset := path == "/manifest.webmanifest" || path == "/sw.js" || path == "/assets" || path == "/icons" || strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/icons/")
 		if len(index) == 0 || isAsset || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
 			c.Status(http.StatusNotFound)
 			return

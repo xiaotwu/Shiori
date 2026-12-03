@@ -155,6 +155,20 @@ jobs:
           SHIORI_TEST_S3_SECRET_KEY: minioadmin
           SHIORI_TEST_S3_BUCKET: openjam
         run: |
+          # Backup tests run pg_dump and pg_restore against the PostgreSQL 16
+          # fixture. Use the same major as the image (a newer pg_dump writes
+          # settings PostgreSQL 16 rejects): run them from the fixture's own
+          # pinned image, sharing /tmp where the tests keep their files.
+          pg_image="$(docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f ../docker-compose.dev.yml config --images | grep '^postgres:')"
+          tools="$RUNNER_TEMP/pg16"
+          mkdir -p "$tools"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -v /tmp:/tmp -e PGPASSWORD -u "%s" %s %s "$@"\n' \
+              "$(id -u):$(id -g)" "$pg_image" "$tool" > "$tools/$tool"
+            chmod +x "$tools/$tool"
+          done
+          export PATH="$tools:$PATH"
+          pg_dump --version | grep -q ' 16\.' && pg_restore --version
           go test -race -count=1 -p 1 -v ./internal/... | tee "$RUNNER_TEMP/integration.log"
           if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/integration.log"; then
             echo '::error::Integration tests were skipped; check the fixture environment.'

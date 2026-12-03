@@ -73,6 +73,9 @@ services:
       DATABASE_URL: postgres://shiori@postgres:5432/shiori?sslmode=disable
       SHIORI_DATABASE_PASSWORD_FILE: /run/shiori/db-password
       SHIORI_STORAGE_DIR: /data/files
+      SHIORI_BACKUP_DIR: /data/backups
+      SHIORI_BACKUP_INTERVAL: "${SHIORI_BACKUP_INTERVAL:-24h}"
+      SHIORI_BACKUP_KEEP: "${SHIORI_BACKUP_KEEP:-7}"
     volumes:
       - shiori_data:/data
       - shiori_secrets:/run/shiori:ro

@@ -12,7 +12,22 @@ You need Docker with the Compose plugin and a [Shiori source checkout](https://g
 docker compose -f docker-compose.small.yml up -d --build --wait
 ```
 
-Open [localhost:8080](http://localhost:8080) and create the first account. The first start generates a database password and a key for file download links. Both stay in Docker volumes; you never need to see them.
+Open [localhost:8080](http://localhost:8080). Shiori asks you to set up the first account, which becomes the **administrator**. The first start also generates a database password and a key for file download links. Both stay in Docker volumes; you never need to see them.
+
+## Administration
+
+Administrators find **Administration** in the account menu. The page shows:
+
+- **Health**: the database, file storage, connection security and backups, each marked OK, needs attention or problem.
+- **Who can create an account**: anyone who can reach Shiori, or only people with an invitation. With invitations only, invite people from a team or a file; the invitation link lets them create an account with the email it was sent to.
+- **Backups**: the schedule, recent backups, **Back up now** and a download for each finished backup.
+- **People**: every account, and who is an administrator. Shiori always keeps at least one.
+
+An instance that existed before administrators were added has none. Make an account an administrator from the host:
+
+```bash
+docker compose -f docker-compose.small.yml exec shiori shiori admin grant you@example.com
+```
 
 ## Let your team in
 
@@ -52,28 +67,38 @@ Any of these works without opening ports on your router:
 
 ## Back up
 
-All your data is in two volumes: the database and the uploaded files. Run these commands from the checkout to write a dated backup to `backups/`:
+Shiori backs itself up every 24 hours and keeps the newest 7 backups. Each backup is one `.tar.gz` file with the database and every uploaded file, written to `/data/backups` in the `shiori_data` volume. Administrators can also start one with **Back up now** and download any finished backup from the Administration page.
+
+The backups live on the same disk as Shiori. Download one regularly and keep it somewhere else; a backup on the same disk doesn't help when that disk fails. To copy all of them to the host instead:
 
 ```bash
-mkdir -p backups
-docker compose -f docker-compose.small.yml exec -T postgres pg_dump -U shiori -d shiori -Fc > "backups/shiori-$(date +%F).dump"
-docker compose -f docker-compose.small.yml run --rm --no-deps -v "$PWD/backups:/backup" --entrypoint tar shiori -czf "/backup/files-$(date +%F).tgz" -C /data files
+docker compose -f docker-compose.small.yml cp shiori:/data/backups ./shiori-backups
 ```
 
-Copy the `backups` folder off the machine. A backup that only lives on the same disk doesn't protect you when that disk fails.
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `SHIORI_BACKUP_INTERVAL` | `24h` | Time between scheduled backups, at least `1h`. `0` backs up only on request |
+| `SHIORI_BACKUP_KEEP` | `7` | Number of finished backups to keep |
 
-To restore on a fresh install, start Shiori once so the volumes exist, then:
+## Restore
+
+Restoring replaces everything in this Shiori with the backup. Stop Shiori, restore, then start it again:
 
 ```bash
 docker compose -f docker-compose.small.yml stop shiori
-docker compose -f docker-compose.small.yml exec -T postgres pg_restore -U shiori -d shiori --clean --if-exists < backups/shiori-2026-12-03.dump
-docker compose -f docker-compose.small.yml run --rm --no-deps -v "$PWD/backups:/backup" --entrypoint tar shiori -xzf /backup/files-2026-12-03.tgz -C /data
+docker compose -f docker-compose.small.yml run --rm --no-deps shiori restore --replace /data/backups/shiori-20261203T092210Z-71a12d81.tar.gz
 docker compose -f docker-compose.small.yml start shiori
 ```
 
+Use the name of the backup you want; **Administration** lists them. To restore a backup you downloaded, first copy it in with `docker compose -f docker-compose.small.yml cp <file> shiori:/data/backups/`. The files that were in place before the restore are kept in `/data/files.before-restore-<time>`; delete that folder once Shiori looks right. A newer Shiori can restore an older backup; an older Shiori refuses a newer one.
+
+## Give teammates the app
+
+Teammates open `SHIORI_PUBLIC_URL` in a browser, install it from the browser as an app, or use the desktop app. See [Apps for your team](./apps.md).
+
 ## Upgrade
 
-Pull the new source (or set a new `SHIORI_IMAGE`), take a backup, then run the `up` command again. Shiori applies database migrations when it starts.
+Pull the new source (or set a new `SHIORI_IMAGE`), choose **Back up now**, then run the `up` command again. Shiori applies database migrations when it starts. To go back to an older version afterwards, restore the backup you took with that older version.
 
 ## Check the install
 

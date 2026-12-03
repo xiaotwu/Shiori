@@ -7,6 +7,7 @@ Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Pr
 - `app/` — React 19 + TypeScript + Vite frontend (Bun). `bun run dev | build | lint | test`.
 - `server/` — Go API and worker. Embeds the built frontend from `static/`. `server/internal/*` holds handlers, db migrations, collaboration (`ws`), file formats (`docformat`, `sheetformat`, `slideformat`), storage, jobs, meetings.
 - `server/tests/` — cluster/integration tests.
+- `desktop/` — Tauri desktop shell (connect page in `src/`, `bun run build`); the web app is also an installable PWA (`app/public/sw.js`).
 - `agent/` — Python Board Assistant service (prompt packs, providers); `python3 -B -m unittest discover -s agent -v`.
 - `scripts/` — ops tooling (`shiori-ops.py`, offsite backup and scheduling, pilot acceptance); `python3 -B -m unittest discover -s scripts -v`.
 - `contracts/` — board sync/review protocols and directory OpenAPI.
@@ -23,7 +24,7 @@ cd app && bun run dev                            # frontend
 
 `make build` produces a single `shiori-server` binary with the frontend embedded. `docker compose up --build --wait` runs the full stack at http://localhost:8080.
 
-`docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). See `docs/guide/small-team.md`.
+`docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). The first account on an empty instance becomes instance administrator (`users.instance_admin`, migration 024); `/admin` covers health, invite-only registration, built-in backups (`SHIORI_BACKUP_DIR`, `internal/backup`, `shiori backup` / `shiori restore --replace`) and admins. See `docs/guide/small-team.md`.
 
 CI (`.github/workflows/application.yml`) has two jobs:
 

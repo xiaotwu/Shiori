@@ -19,6 +19,7 @@ const ShioriDoc = lazy(() => import('./components/docs/ShioriDoc'));
 const ShioriSheet = lazy(() => import('./components/sheets/ShioriSheet'));
 const ShioriSlides = lazy(() => import('./components/slides/ShioriSlides'));
 const MeetingRoom = lazy(() => import('./components/meetings/MeetingRoom'));
+const AdminPage = lazy(() => import('./components/admin/AdminPage'));
 
 function LoadingScreen({ message }: { message: string }) {
   return (
@@ -65,6 +66,7 @@ function AppContent() {
       <Route path="/login" element={<Navigate to="/auth?mode=login" replace />} />
       <Route path="/register" element={<Navigate to="/auth?mode=register" replace />} />
       <Route path="/workplace" element={<WorkplaceRoute user={user} onLogout={handleLogout} />} />
+      <Route path="/admin" element={<AdminRoute user={user} />} />
       <Route path="/teams/:teamId/invite" element={<TeamInvitationRoute user={user} />} />
       <Route
         path="/board/:boardId"
@@ -139,6 +141,11 @@ function WorkplaceRoute({ user, onLogout }: { user: User | null; onLogout: () =>
   }
 
   return <WorkspaceDashboard key={user.id} user={user} onLogout={onLogout} />;
+}
+
+function AdminRoute({ user }: { user: User | null }) {
+  if (!user) return <Navigate to={`/auth?mode=login&next=${encodeURIComponent('/admin')}`} replace />;
+  return <Suspense fallback={<LoadingScreen message="Opening Administration…" />}><AdminPage user={user} /></Suspense>;
 }
 
 function MeetingRoute({ user }: { user: User | null }) {
