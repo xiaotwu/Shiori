@@ -1,6 +1,6 @@
 # Shiori
 
-Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23).
+Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23); **v1.1.0** adds the small-team install, administration, built-in backups, desktop app and automated releases (schema 24).
 
 ## Layout
 
