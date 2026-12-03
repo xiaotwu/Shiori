@@ -37,6 +37,16 @@ Set `SHIORI_STORAGE_DIR` to keep uploaded files on the server's disk. The S3 set
 |----------|-------------|---------|----------|
 | `SHIORI_STORAGE_DIR` | Directory for uploaded files and the key that signs download links. Shiori creates it on first start | _(empty: use S3)_ | No |
 
+### Built-in backups
+
+The worker takes whole-instance backups (database dump and local files) when `SHIORI_BACKUP_DIR` is set. The image includes the PostgreSQL 16 client tools; use PostgreSQL 16 or older with built-in backups.
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `SHIORI_BACKUP_DIR` | Directory for backup archives | _(empty: off)_ | No |
+| `SHIORI_BACKUP_INTERVAL` | Time between scheduled backups, at least `1h`; `0` for on-request only | `24h` | No |
+| `SHIORI_BACKUP_KEEP` | Finished backups to keep | `7` | No |
+
 ### S3-compatible object storage
 
 | Variable | Description | Default | Required |

@@ -34,7 +34,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
 
 FROM alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 WORKDIR /app
-RUN apk add --no-cache font-noto-cjk=0_git20220127-r1
+# pg_dump and pg_restore for built-in backups; keep the major in step with the Compose PostgreSQL.
+RUN apk add --no-cache font-noto-cjk=0_git20220127-r1 postgresql16-client~16
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=backend-build /shiori-server /usr/local/bin/shiori
 RUN ln -s /usr/local/bin/shiori /usr/local/bin/openjam \

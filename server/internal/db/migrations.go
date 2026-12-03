@@ -35,6 +35,7 @@ var migrations = [...]string{
 	"migrations/021_meetings.sql",
 	"migrations/022_project_sync.sql",
 	"migrations/023_project_archives.sql",
+	"migrations/024_instance_admin.sql",
 }
 
 // Every Shiori migrator for the same database uses this transaction lock.
@@ -114,3 +115,6 @@ func schemaVersion(ctx context.Context, query schemaQuerier) (int, error) {
 	}
 	return current, nil
 }
+
+// RequiredSchema is the schema version this binary migrates to.
+func RequiredSchema() int { return len(migrations) }

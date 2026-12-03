@@ -23,7 +23,7 @@ cd app && bun run dev                            # frontend
 
 `make build` produces a single `shiori-server` binary with the frontend embedded. `docker compose up --build --wait` runs the full stack at http://localhost:8080.
 
-`docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). See `docs/guide/small-team.md`.
+`docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). The first account on an empty instance becomes instance administrator (`users.instance_admin`, migration 024); `/admin` covers health, invite-only registration, built-in backups (`SHIORI_BACKUP_DIR`, `internal/backup`, `shiori backup` / `shiori restore --replace`) and admins. See `docs/guide/small-team.md`.
 
 CI (`.github/workflows/application.yml`) has two jobs:
 

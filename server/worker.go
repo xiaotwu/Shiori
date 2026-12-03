@@ -9,13 +9,15 @@ import (
 
 	"github.com/xiaotwu/shiori/server/internal/agent"
 	"github.com/xiaotwu/shiori/server/internal/assets"
+	"github.com/xiaotwu/shiori/server/internal/backup"
 	"github.com/xiaotwu/shiori/server/internal/boardfiles"
 	"github.com/xiaotwu/shiori/server/internal/config"
+	"github.com/xiaotwu/shiori/server/internal/db"
 	"github.com/xiaotwu/shiori/server/internal/jobs"
 	"github.com/xiaotwu/shiori/server/internal/storage"
 )
 
-func runWorker(ctx context.Context, agentConfig agent.Config) error {
+func runWorker(ctx context.Context, agentConfig agent.Config, backupConfig backup.Config) error {
 	lease := 30 * time.Second
 	if raw := config.Env("SHIORI_JOB_LEASE_SECONDS"); raw != "" {
 		seconds, err := strconv.Atoi(raw)
@@ -42,6 +44,15 @@ func runWorker(ctx context.Context, agentConfig agent.Config) error {
 				case <-ticker.C:
 				}
 			}
+		}()
+	}
+	if backupConfig.Enabled() {
+		backupCtx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		defer func() { cancel(); <-done }()
+		go func() {
+			defer close(done)
+			backup.Run(backupCtx, backupConfig, db.RequiredSchema())
 		}()
 	}
 	log.Print("Shiori worker is polling the durable job queue")

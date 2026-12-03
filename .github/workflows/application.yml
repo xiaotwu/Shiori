@@ -155,6 +155,8 @@ jobs:
           SHIORI_TEST_S3_SECRET_KEY: minioadmin
           SHIORI_TEST_S3_BUCKET: openjam
         run: |
+          # Backup tests run the PostgreSQL client tools against the fixture.
+          pg_dump --version && pg_restore --version
           go test -race -count=1 -p 1 -v ./internal/... | tee "$RUNNER_TEMP/integration.log"
           if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/integration.log"; then
             echo '::error::Integration tests were skipped; check the fixture environment.'

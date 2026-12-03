@@ -585,3 +585,16 @@ input[type="color"]::-webkit-color-swatch {
     animation: none;
   }
 }
+
+.shell-auth-setup h1 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.shell-auth-setup p,
+.shell-auth-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}

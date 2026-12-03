@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { admin } from './admin';
 import { agent } from './agent';
 import { agentIdentity } from './agentIdentity';
 import { board } from './board';
@@ -8,7 +9,7 @@ import { review } from './review';
 import { versions } from './versions';
 import { workshop } from './workshop';
 
-const english = { agent, agentIdentity, board, files, images, review, versions, workshop };
+const english = { admin, agent, agentIdentity, board, files, images, review, versions, workshop };
 export type MessageCatalog = typeof english;
 
 const catalogs = { en: english } satisfies Record<string, MessageCatalog>;

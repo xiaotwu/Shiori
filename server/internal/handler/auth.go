@@ -14,6 +14,9 @@ type RegisterRequest struct {
 	Email       string `json:"email" binding:"required,email"`
 	Password    string `json:"password" binding:"required,min=6"`
 	DisplayName string `json:"displayName" binding:"required,min=1"`
+	// Invitation is a pending team or file invitation token. It is needed
+	// when the instance only lets invited people sign up.
+	Invitation string `json:"invitation"`
 }
 
 type LoginRequest struct {
@@ -66,10 +69,15 @@ func Register(c *gin.Context) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	displayName := strings.TrimSpace(req.DisplayName)
 
-	user, err := model.CreateUser(c.Request.Context(), email, req.Password, displayName)
+	user, err := model.RegisterUser(c.Request.Context(), email, req.Password, displayName, req.Invitation)
 	if err != nil {
 		if errors.Is(err, model.ErrEmailExists) {
 			c.JSON(http.StatusConflict, gin.H{"error": "Email already registered"})
+			return
+		}
+		if errors.Is(err, model.ErrRegistrationClosed) {
+			c.JSON(http.StatusForbidden, gin.H{"code": "INVITATION_REQUIRED",
+				"error": "This Shiori only accepts new accounts through an invitation. Ask a teammate to invite this email."})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create user"})
@@ -151,7 +159,12 @@ func Me(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"user": user})
+	admin, err := model.IsInstanceAdmin(c.Request.Context(), user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load account"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": user, "instanceAdmin": admin})
 }
 
 type UpdateProfileRequest struct {
