@@ -100,3 +100,57 @@ jobs:
       - name: Remove CI containers and volumes
         if: always()
         run: docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" down --volumes --remove-orphans
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHIORI_CI_PROJECT: shiori-it-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_PASSWORD: shiori-ci-fixture
+      POSTGRES_PORT: "55432"
+      SEAWEEDFS_S3_PORT: "58333"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Keep in step with the golang image in the Dockerfile.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.14'
+          cache-dependency-path: server/go.sum
+
+      - name: Start PostgreSQL and S3 fixtures
+        run: |
+          docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f docker-compose.dev.yml \
+            up --wait --wait-timeout 120 postgres seaweedfs
+
+      - name: Run PostgreSQL and S3 integration tests
+        working-directory: server
+        env:
+          GOTOOLCHAIN: local
+          SHIORI_TEST_DATABASE_URL: postgres://postgres:shiori-ci-fixture@127.0.0.1:55432/openjam?sslmode=disable
+          SHIORI_TEST_S3_ENDPOINT: 127.0.0.1:58333
+          SHIORI_TEST_S3_ACCESS_KEY: minioadmin
+          SHIORI_TEST_S3_SECRET_KEY: minioadmin
+          SHIORI_TEST_S3_BUCKET: openjam
+        run: |
+          go test -race -count=1 -p 1 -v ./internal/... | tee "$RUNNER_TEMP/integration.log"
+          if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/integration.log"; then
+            echo '::error::Integration tests were skipped; check the fixture environment.'
+            exit 1
+          fi
+
+      - name: Check for reachable Go vulnerabilities
+        working-directory: server
+        env:
+          GOTOOLCHAIN: local
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+
+      - name: Show fixture logs on failure
+        if: failure()
+        run: docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f docker-compose.dev.yml logs --no-color
+
+      - name: Remove fixture containers and volumes
+        if: always()
+        run: docker compose --env-file /dev/null -p "$SHIORI_CI_PROJECT" -f docker-compose.dev.yml down --volumes --remove-orphans

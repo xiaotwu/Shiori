@@ -160,6 +160,9 @@ func newRouter(cfg *config.Config, hub *ws.Hub, draining func() bool, agentConfi
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}
+	if len(cfg.TrustedProxies) == 0 {
+		r.Use(middleware.WarnUntrustedForwarding())
+	}
 	// SPA routes (/board/:id, /workplace, ...) have no file extension and must be
 	// served index.html, not redirected. Gin's trailing-slash redirect turns
 	// "/board/x" into "301 ./" which loops in the browser; disabling it keeps

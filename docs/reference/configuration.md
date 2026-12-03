@@ -24,7 +24,7 @@ Configure Compose with the `.env.example` from the release bundle or source chec
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
-| `SHIORI_TRUSTED_PROXIES` | Comma-separated trusted proxy addresses or CIDRs for client IP forwarding | _(empty)_ | No |
+| `SHIORI_TRUSTED_PROXIES` | Comma-separated trusted proxy addresses or CIDRs for client IP forwarding. Set it behind a reverse proxy, or all clients share one per-IP rate limit | _(empty)_ | Behind a proxy |
 | `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:5173` | Yes (production) |
 
 ### S3-compatible object storage

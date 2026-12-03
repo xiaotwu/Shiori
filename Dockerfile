@@ -8,7 +8,7 @@ RUN bun install --frozen-lockfile
 COPY app/ ./
 
 FROM frontend AS frontend-test
-RUN bun run test
+RUN bun run lint && bun run test
 
 FROM frontend AS frontend-build
 ARG SHIORI_BUILD
@@ -24,7 +24,7 @@ COPY server/ ./
 COPY --from=frontend-build /src/app/dist/ ./static/
 
 FROM backend AS backend-test
-RUN CGO_ENABLED=0 go test -mod=readonly ./...
+RUN CGO_ENABLED=0 go vet -mod=readonly ./... && CGO_ENABLED=0 go test -mod=readonly ./...
 
 FROM backend AS backend-build
 ARG TARGETOS

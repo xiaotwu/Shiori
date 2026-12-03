@@ -23,7 +23,12 @@ cd app && bun run dev                            # frontend
 
 `make build` produces a single `shiori-server` binary with the frontend embedded. `docker compose up --build --wait` runs the full stack at http://localhost:8080.
 
-CI (`.github/workflows/application.yml`) runs the `frontend-test` and `backend-test` Docker targets, the agent and scripts unittests, then boots Compose and checks the API and embedded frontend.
+CI (`.github/workflows/application.yml`) has two jobs:
+
+- `test` builds the `frontend-test` (eslint, vitest) and `backend-test` (go vet, go test) Docker targets, runs the agent and scripts unittests, then boots Compose and checks the API and embedded frontend.
+- `integration` starts PostgreSQL and SeaweedFS from `docker-compose.dev.yml`, runs `go test -race ./internal/...` with `SHIORI_TEST_*` set (it fails if any test skips), then runs govulncheck.
+
+The two-replica cluster tests in `server/tests/` (`SHIORI_CLUSTER_*`) still run only by hand; see `docs/guide/getting-started.md`. Go stays on 1.25 (Dockerfile `golang:1.25.14`, `GOTOOLCHAIN=local`), so dependency upgrades that need Go 1.26 wait for a toolchain bump.
 
 ## Conventions
 
