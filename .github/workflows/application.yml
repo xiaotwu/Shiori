@@ -155,8 +155,12 @@ jobs:
           SHIORI_TEST_S3_SECRET_KEY: minioadmin
           SHIORI_TEST_S3_BUCKET: openjam
         run: |
-          # Backup tests run the PostgreSQL client tools against the fixture.
-          pg_dump --version && pg_restore --version
+          # Backup tests run the client tools against the PostgreSQL 16 fixture.
+          # Use the same major as the image: a newer pg_dump writes settings
+          # that PostgreSQL 16 rejects on restore.
+          sudo apt-get install -y --no-install-recommends postgresql-client-16 >/dev/null
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_dump --version | grep -q ' 16\.' && pg_restore --version
           go test -race -count=1 -p 1 -v ./internal/... | tee "$RUNNER_TEMP/integration.log"
           if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/integration.log"; then
             echo '::error::Integration tests were skipped; check the fixture environment.'
