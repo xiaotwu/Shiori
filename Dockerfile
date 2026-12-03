@@ -1,6 +1,6 @@
-FROM --platform=$BUILDPLATFORM oven/bun:1.3.3-alpine@sha256:d2bc1fbc3afcd3d70afc2bb2544235bf559caae2a3084e9abed126e233797511 AS bun
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
 
-FROM --platform=$BUILDPLATFORM node:24.22.2-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS frontend
+FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS frontend
 WORKDIR /src/app
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY app/package.json app/bun.lock ./
@@ -15,7 +15,7 @@ ARG SHIORI_BUILD
 ENV SHIORI_BUILD=$SHIORI_BUILD
 RUN bun run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend
 ENV GOTOOLCHAIN=local
 WORKDIR /src/server
 COPY server/go.mod server/go.sum ./
@@ -32,7 +32,7 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o /shiori-server .
 
-FROM alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 WORKDIR /app
 # pg_dump and pg_restore for built-in backups; keep the major in step with the Compose PostgreSQL.
 RUN apk add --no-cache font-noto-cjk=0_git20220127-r1 postgresql16-client~16
