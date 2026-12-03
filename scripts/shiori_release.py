@@ -7,7 +7,7 @@ The release workflow builds and pushes the multi-arch image, then runs:
       --manifest manifest.json --out dist/release
   shiori_release.py checksums dist/release
 
-`bundles` writes the small-team bundle (compose.yaml pinned to the image),
+`bundles` writes the Lite bundle (compose.yaml pinned to the image),
 the full Compose bundle and the image lock. `checksums` writes SHA256SUMS
 for every file in a directory, desktop installers included.
 """
@@ -28,23 +28,23 @@ ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 IMAGE_PATTERN = re.compile(r"^[a-z0-9./-]+(?::[A-Za-z0-9._-]+)?(?:@sha256:[0-9a-f]{64})?$")
 
-SMALL_IMAGE_LINE = '    image: "${SHIORI_IMAGE:-shiori-server:local}"'
-SMALL_BUILD_BLOCK = "    build:\n      context: .\n      dockerfile: Dockerfile\n"
-SMALL_USAGE = "#   docker compose -f docker-compose.small.yml up -d --build --wait"
+LITE_IMAGE_LINE = '    image: "${SHIORI_IMAGE:-shiori-server:local}"'
+LITE_BUILD_BLOCK = "    build:\n      context: .\n      dockerfile: Dockerfile\n"
+LITE_USAGE = "#   docker compose -f docker-compose.lite.yml up -d --build --wait"
 
 
 class ReleaseError(Exception):
     pass
 
 
-def small_compose(source: str, image: str) -> str:
-    """The small-team Compose file, pinned to a published image, as compose.yaml."""
-    if SMALL_IMAGE_LINE not in source or SMALL_BUILD_BLOCK not in source or SMALL_USAGE not in source:
-        raise ReleaseError("docker-compose.small.yml no longer matches the release packager; update shiori_release.py")
-    text = source.replace(SMALL_IMAGE_LINE, f'    image: "${{SHIORI_IMAGE:-{image}}}"')
-    text = text.replace(SMALL_BUILD_BLOCK, "")
-    text = text.replace(SMALL_USAGE, "#   docker compose up -d --wait")
-    text = text.replace("see docs/guide/small-team.md", "see INSTALL.md")
+def lite_compose(source: str, image: str) -> str:
+    """The Lite Compose file, pinned to a published image, as compose.yaml."""
+    if LITE_IMAGE_LINE not in source or LITE_BUILD_BLOCK not in source or LITE_USAGE not in source:
+        raise ReleaseError("docker-compose.lite.yml no longer matches the release packager; update shiori_release.py")
+    text = source.replace(LITE_IMAGE_LINE, f'    image: "${{SHIORI_IMAGE:-{image}}}"')
+    text = text.replace(LITE_BUILD_BLOCK, "")
+    text = text.replace(LITE_USAGE, "#   docker compose up -d --wait")
+    text = text.replace("see docs/guide/lite.md", "see INSTALL.md")
     return text
 
 
@@ -52,8 +52,8 @@ def full_env_example(source: str, image: str) -> str:
     return source.rstrip("\n") + f"\n\n# The published application image for this release.\nSHIORI_IMAGE={image}\n"
 
 
-def small_install(version: str, image: str) -> str:
-    return f"""# Shiori {version} for a small team
+def lite_install(version: str, image: str) -> str:
+    return f"""# Shiori Lite {version}
 
 Shiori runs on one machine with Docker. You need Docker Desktop (Mac,
 Windows) or Docker Engine with the Compose plugin (Linux).
@@ -75,7 +75,7 @@ To let teammates in, put a `.env` file next to `compose.yaml`:
     SHIORI_PUBLIC_URL=http://192.168.1.20:8080
 
 and run `docker compose up -d --wait` again. For HTTPS, backups, restore
-and upgrades, see https://xiaotwu.github.io/Shiori/guide/small-team.html
+and upgrades, see https://xiaotwu.github.io/Shiori/guide/lite.html
 
 Image: {image}
 """
@@ -85,7 +85,7 @@ def full_install(version: str, image: str) -> str:
     return f"""# Shiori {version} full stack
 
 This bundle runs Shiori with PostgreSQL, Redis, SeaweedFS and a worker.
-For a single machine and a small team, the small-team bundle is simpler.
+For a single machine and a small team, the Lite bundle is simpler.
 
 1. Check the download: `sha256sum -c SHA256SUMS --ignore-missing`.
 2. Copy `.env.example` to `.env` and set unique secrets
@@ -131,10 +131,10 @@ def bundles(version: str, image: str, manifest: dict | None, out: Path, root: Pa
     out.mkdir(parents=True, exist_ok=True)
     read = lambda name: (root / name).read_text(encoding="utf-8")
 
-    small = out / f"shiori-{version}-small-team.zip"
-    write_zip(small, {
-        "shiori/compose.yaml": small_compose(read("docker-compose.small.yml"), image),
-        "shiori/INSTALL.md": small_install(version, image),
+    lite = out / f"shiori-{version}-lite.zip"
+    write_zip(lite, {
+        "shiori/compose.yaml": lite_compose(read("docker-compose.lite.yml"), image),
+        "shiori/INSTALL.md": lite_install(version, image),
     })
 
     full = out / f"shiori-{version}-compose.zip"
@@ -151,7 +151,7 @@ def bundles(version: str, image: str, manifest: dict | None, out: Path, root: Pa
         "image": image,
         "platforms": platform_digests(manifest or {}),
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return [small, full, lock]
+    return [lite, full, lock]
 
 
 def checksums(directory: Path) -> Path:

@@ -18,7 +18,7 @@ Configure Compose with the `.env.example` from the release bundle or source chec
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `DATABASE_URL` | PostgreSQL connection string | Legacy fallback if unset | Set for manual deployments |
-| `SHIORI_DATABASE_PASSWORD_FILE` | File whose contents replace the password in `DATABASE_URL`. The small-team Compose file uses it to share a generated password | _(empty)_ | No |
+| `SHIORI_DATABASE_PASSWORD_FILE` | File whose contents replace the password in `DATABASE_URL`. The Lite Compose file uses it to share a generated password | _(empty)_ | No |
 | `REDIS_URL` | Redis connection string | _(empty)_ | No |
 
 ### Security

@@ -12,7 +12,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'scripts/shiori_release.py'
-      - 'docker-compose.small.yml'
+      - 'docker-compose.lite.yml'
       - 'desktop/**'
   workflow_dispatch:
 
@@ -175,12 +175,12 @@ jobs:
           # shellcheck disable=SC2086 # MANIFEST_ARG is empty or two words
           python3 -B scripts/shiori_release.py bundles --version "$VERSION" --image "$IMAGE_REF" $MANIFEST_ARG --out dist
 
-      - name: Start the small-team bundle as a new user would
+      - name: Start the Lite bundle as a new user would
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir smoke && cd smoke
-          unzip -q "../dist/shiori-$VERSION-small-team.zip"
+          unzip -q "../dist/shiori-$VERSION-lite.zip"
           cd shiori
           docker compose -p shiori-release up -d --wait --wait-timeout 180
           curl --fail --silent --show-error http://127.0.0.1:8080/readyz
@@ -320,7 +320,7 @@ jobs:
           {
             echo "## Install"
             echo
-            echo "**Small team, one machine:** download \`shiori-$VERSION-small-team.zip\`, unzip it and run \`docker compose up -d --wait\` in the folder. Open http://localhost:8080 and create the first account. [Small team guide](https://xiaotwu.github.io/Shiori/guide/small-team.html)"
+            echo "**Shiori Lite (one machine):** download \`shiori-$VERSION-lite.zip\`, unzip it and run \`docker compose up -d --wait\` in the folder. Open http://localhost:8080 and create the first account. [Lite guide](https://xiaotwu.github.io/Shiori/guide/lite.html)"
             echo
             echo "**Desktop app:** \`.dmg\` (macOS), \`-setup.exe\` (Windows), \`.deb\` or \`.AppImage\` (Linux). The builds are unsigned; see [Apps for your team](https://xiaotwu.github.io/Shiori/guide/apps.html) for the first launch."
             echo
