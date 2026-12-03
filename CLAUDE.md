@@ -26,6 +26,8 @@ cd app && bun run dev                            # frontend
 
 `docker-compose.small.yml` is the small-team install: Shiori in `all` mode (API + worker in one process) plus PostgreSQL, files on disk via `SHIORI_STORAGE_DIR`, a generated database password shared through `SHIORI_DATABASE_PASSWORD_FILE`, and `SHIORI_PUBLIC_URL` for the address people open (plain `http://` turns off Secure cookies). The first account on an empty instance becomes instance administrator (`users.instance_admin`, migration 024); `/admin` covers health, invite-only registration, built-in backups (`SHIORI_BACKUP_DIR`, `internal/backup`, `shiori backup` / `shiori restore --replace`) and admins. See `docs/guide/small-team.md`.
 
+Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (multi-arch GHCR image, small-team and full Compose bundles via `scripts/shiori_release.py`, desktop installers, a draft GitHub Release). See `docs/guide/releasing.md`.
+
 CI (`.github/workflows/application.yml`) has two jobs:
 
 - `test` builds the `frontend-test` (eslint, vitest) and `backend-test` (go vet, go test) Docker targets, runs the agent and scripts unittests, then boots Compose and checks the API and embedded frontend.

@@ -29,7 +29,7 @@ Shiori brings boards, documents, spreadsheets, and presentations into team-owned
 
 ## Get Started
 
-**Small team on one machine.** From a source checkout, run `docker compose -f docker-compose.small.yml up -d --build --wait` and open [localhost:8080](http://localhost:8080). It runs Shiori and PostgreSQL only and generates its own secrets. [Small team install](docs/guide/small-team.md)
+**Small team on one machine.** Download `shiori-<version>-small-team.zip` from the [releases page](https://github.com/xiaotwu/Shiori/releases), unzip it and run `docker compose up -d --wait`, or from a source checkout run `docker compose -f docker-compose.small.yml up -d --build --wait`. Open [localhost:8080](http://localhost:8080). It runs Shiori and PostgreSQL only and generates its own secrets. Teammates can use the browser or the [desktop app](docs/guide/apps.md). [Small team install](docs/guide/small-team.md)
 
 **Full stack.** Install Docker with Compose and download the Compose bundle from the [latest release](https://github.com/xiaotwu/Shiori/releases/latest). Follow the bundled `INSTALL.md` to verify the download, configure your environment, and start the published image. [Docker deployment guide](docs/guide/docker.md)
 
