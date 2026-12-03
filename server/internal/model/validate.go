@@ -10,15 +10,15 @@ import (
 // We validate shape rather than enforce every field so that the backend can
 // reject malformed/garbage payloads without being coupled to the full TS type.
 type BoardElement struct {
-	ID       string                 `json:"id"`
-	Type     string                 `json:"type"`
-	X        float64                `json:"x"`
-	Y        float64                `json:"y"`
-	Width    float64                `json:"width"`
-	Height   float64                `json:"height"`
-	ZIndex   float64                `json:"zIndex"`
-	Locked   bool                   `json:"locked"`
-	Opacity  float64                `json:"opacity"`
+	ID      string  `json:"id"`
+	Type    string  `json:"type"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Width   float64 `json:"width"`
+	Height  float64 `json:"height"`
+	ZIndex  float64 `json:"zIndex"`
+	Locked  bool    `json:"locked"`
+	Opacity float64 `json:"opacity"`
 	// Allow arbitrary extra fields (stroke, text, widgetData, etc.) without
 	// rejecting them; we only validate the structural core.
 	WidgetData map[string]interface{} `json:"-"`
