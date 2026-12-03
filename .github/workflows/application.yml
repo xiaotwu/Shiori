@@ -117,7 +117,7 @@ jobs:
       # Keep in step with the golang image in the Dockerfile.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.25.14'
+          go-version: '1.26.11'
           cache-dependency-path: server/go.sum
 
       - name: Start PostgreSQL and S3 fixtures
@@ -145,7 +145,7 @@ jobs:
         working-directory: server
         env:
           GOTOOLCHAIN: local
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
       - name: Show fixture logs on failure
         if: failure()

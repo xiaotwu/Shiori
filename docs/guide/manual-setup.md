@@ -4,7 +4,7 @@ Deploy Shiori without Docker by building the frontend and backend manually.
 
 ## Prerequisites
 
-- Go 1.22+
+- Go 1.26.10+
 - Bun and Node.js for the frontend build. The Dockerfile records the versions used for Compose builds.
 - PostgreSQL 16, as used by the Compose release
 - Redis (optional)

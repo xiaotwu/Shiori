@@ -28,7 +28,7 @@ CI (`.github/workflows/application.yml`) has two jobs:
 - `test` builds the `frontend-test` (eslint, vitest) and `backend-test` (go vet, go test) Docker targets, runs the agent and scripts unittests, then boots Compose and checks the API and embedded frontend.
 - `integration` starts PostgreSQL and SeaweedFS from `docker-compose.dev.yml`, runs `go test -race ./internal/...` with `SHIORI_TEST_*` set (it fails if any test skips), then runs govulncheck.
 
-The two-replica cluster tests in `server/tests/` (`SHIORI_CLUSTER_*`) still run only by hand; see `docs/guide/getting-started.md`. Go stays on 1.25 (Dockerfile `golang:1.25.14`, `GOTOOLCHAIN=local`), so dependency upgrades that need Go 1.26 wait for a toolchain bump.
+The two-replica cluster tests in `server/tests/` (`SHIORI_CLUSTER_*`) still run only by hand; see `docs/guide/getting-started.md`. Go is pinned to 1.26.11 in both the Dockerfile and the `integration` job (`GOTOOLCHAIN=local`); bump them together when govulncheck reports standard-library fixes.
 
 ## Conventions
 
