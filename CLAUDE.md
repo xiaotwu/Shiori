@@ -1,0 +1,49 @@
+# Shiori
+
+Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23).
+
+## Layout
+
+- `app/` — React 19 + TypeScript + Vite frontend (Bun). `bun run dev | build | lint | test`.
+- `server/` — Go API and worker. Embeds the built frontend from `static/`. `server/internal/*` holds handlers, db migrations, collaboration (`ws`), file formats (`docformat`, `sheetformat`, `slideformat`), storage, jobs, meetings.
+- `server/tests/` — cluster/integration tests.
+- `agent/` — Python Board Assistant service (prompt packs, providers); `python3 -B -m unittest discover -s agent -v`.
+- `scripts/` — ops tooling (`shiori-ops.py`, offsite backup and scheduling, pilot acceptance); `python3 -B -m unittest discover -s scripts -v`.
+- `contracts/` — board sync/review protocols and directory OpenAPI.
+- `docs/` — VitePress site published to GitHub Pages (`.github/workflows/docs.yml`).
+- `PRODUCT_PLAN.md` — product roadmap and increment specs (I01–I12).
+
+## Develop
+
+```bash
+docker compose -f docker-compose.dev.yml up -d   # PostgreSQL, Redis, SeaweedFS
+cd server && go run .                            # API
+cd app && bun run dev                            # frontend
+```
+
+`make build` produces a single `shiori-server` binary with the frontend embedded. `docker compose up --build --wait` runs the full stack at http://localhost:8080.
+
+CI (`.github/workflows/application.yml`) runs the `frontend-test` and `backend-test` Docker targets, the agent and scripts unittests, then boots Compose and checks the API and embedded frontend.
+
+## Conventions
+
+- Active code, scripts, config and docs use `Shiori` / `shiori` / `SHIORI_*`. The project was formerly **OpenJam**: published protocols, DB migrations, existing instances and archives may still carry `openjam` names. When renaming touches sessions, offline queues, Redis collaboration keys, SQL identities, Compose storage or backups, keep read-back and rollback paths.
+- Develop from `origin/main` on feature branches; merge via PR. `v1.0.0` tags release commit `bdc075e`.
+
+## Status and next steps (as of 2026-11-15)
+
+Tracked in Linear project "Shiori" (issues XW-xxx).
+
+1. **Pilot acceptance (In Progress).** XW-151: stable domain, DNS/TLS and reverse proxy, two real client networks; verify HTTPS/WSS, two-client collaboration, reconnect after restart, live permission revocation, private images and export. XW-162: SeaweedFS 4.19 occasional startup failure, WSL keep-alive, short-lived write credentials, re-mount after sleep/logout.
+2. **Backup and recovery sign-off.** XW-152: two scheduled backups 12 h apart (were disabled before first window, never ran), 20/24 h recovery-point alerts with manual acknowledgement, retention cleanup, independent key retrieval, empty-host restore, A→B→A cutover. Target RPO ≤ 24 h, RTO ≤ 30 min. Isolated rehearsal already passed: ~1 GiB restore from private Backblaze B2 via Cloudflare Workers Free to an empty Windows instance in 133.8 s.
+3. **Regression suite** for core editing, collaboration, attachments, export and upgrade/rollback (XW-163).
+4. **Roadmap:** I10 permission-aware knowledge retrieval with citations (XW-164) → I11 operations console (XW-165) → I12 Helm/kind delivery (XW-166).
+
+Pilot host: Windows/WSL2 AMD64 machine; constraint is zero cost (no subscriptions, no cards). Alerts go to the owner's existing Gmail. Recovery key is kept on the Mac's FileVault disk.
+
+The frozen RC2 pilot build (source `ae5686a`, handoff `a92c692`, schema 23) is not on GitHub; its source snapshot is at `~/Documents/Shiori-RC2-frozen` (no git history). See `docs/guide/pilot-handoff.md`.
+
+## Open design questions
+
+- Whether to use the welcome illustration in the first-run Workshop empty state.
+- Whether to offer the Shiori character as an optional Board Assistant avatar preset (default is a ring).
