@@ -23,7 +23,9 @@ Over plain `http://` on a LAN address, browsers don't offer installation. Shiori
 
 The desktop app is a small window (about 3 MB) that asks for your server address once and then opens Shiori directly. Use **Server › Change Server…** to switch servers. Pages from the server get no access to your computer beyond what a browser allows.
 
-Build it from a [Shiori source checkout](https://github.com/xiaotwu/Shiori) on the system you want it for. You need [Bun](https://bun.sh), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for that system.
+Releases after v1.0.0 include installers on the [releases page](https://github.com/xiaotwu/Shiori/releases): `.dmg` for macOS (Apple silicon and Intel), `-setup.exe` for Windows, and `.deb` or `.AppImage` for Linux.
+
+To build it yourself, use a [Shiori source checkout](https://github.com/xiaotwu/Shiori) on the system you want it for. You need [Bun](https://bun.sh), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for that system.
 
 ```bash
 cd desktop
@@ -33,7 +35,7 @@ bun run build
 
 The installers land in `desktop/src-tauri/target/release/bundle/`: a `.app` and `.dmg` on macOS, `.msi` and `.exe` on Windows, and `.deb`, `.rpm` and `.AppImage` on Linux.
 
-These builds are not signed with a paid developer certificate. The first time you open one:
+The installers are not signed with a paid developer certificate. The first time you open one:
 
 - **macOS** says the app can't be checked. Open **System Settings › Privacy & Security** and choose **Open Anyway** next to the Shiori message.
 - **Windows** SmartScreen may warn about an unrecognized app. Choose **More info › Run anyway**.

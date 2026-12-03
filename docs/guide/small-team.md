@@ -6,7 +6,17 @@ Use the [full Docker stack](./docker.md) when you need several API replicas, S3 
 
 ## Start Shiori
 
-You need Docker with the Compose plugin and a [Shiori source checkout](https://github.com/xiaotwu/Shiori). From the checkout, run:
+You need Docker with the Compose plugin (Docker Desktop on Mac and Windows).
+
+**From a release.** Releases after v1.0.0 include `shiori-<version>-small-team.zip`. Download it from the [releases page](https://github.com/xiaotwu/Shiori/releases), unzip it, and in that folder run:
+
+```bash
+docker compose up -d --wait
+```
+
+The bundle's `compose.yaml` is this setup pinned to the published image, so nothing is built on your machine. In the commands on this page, leave out `-f docker-compose.small.yml`.
+
+**From source.** From a [Shiori source checkout](https://github.com/xiaotwu/Shiori), run:
 
 ```bash
 docker compose -f docker-compose.small.yml up -d --build --wait
