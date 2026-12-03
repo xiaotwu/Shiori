@@ -271,9 +271,11 @@ jobs:
           mkdir -p out
           found=0
           while IFS= read -r file; do
-            extension="${file##*.}"
-            case "$file" in *-setup.exe) extension=setup.exe ;; esac
-            cp "$file" "out/Shiori-$VERSION-$LABEL.$extension"
+            case "$file" in
+              *-setup.exe) name="Shiori-$VERSION-$LABEL-setup.exe" ;;
+              *) name="Shiori-$VERSION-$LABEL.${file##*.}" ;;
+            esac
+            cp "$file" "out/$name"
             found=$((found + 1))
           done < <(find "$BUNDLE" -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \))
           if [ "$found" -eq 0 ]; then
