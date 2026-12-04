@@ -190,6 +190,12 @@
 }
 
 .workshop-toolbar {
+  /* The toolbar's glass groups (backdrop-filter) are stacking contexts, so
+     their New and Import menus cannot rise above later glass controls on
+     their own. Lifting the toolbar keeps its menus over the page content
+     and still under the mobile sidebar (z-index 11-12). */
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   flex-shrink: 0;
