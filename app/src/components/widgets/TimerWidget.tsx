@@ -65,7 +65,10 @@ export default function TimerWidget({ x, y, data, editable, onUpdate, onDelete, 
     return () => window.clearInterval(interval);
   }, [deadlineAt]);
 
+  // start and pause run on click, not during render; the compiler cannot
+  // tell for these handlers, so the clock reads are marked by hand.
   function start() {
+    // eslint-disable-next-line react-hooks/purity -- click handler
     const startedAt = Date.now();
     const view = timerView(timer, startedAt);
     const deadlineAt = startedAt + (view.remainingMs || timer.minutes * 60_000);
@@ -76,6 +79,7 @@ export default function TimerWidget({ x, y, data, editable, onUpdate, onDelete, 
 
   function pause() {
     startedHere.current = null;
+    // eslint-disable-next-line react-hooks/purity -- click handler
     onUpdate({ ...idleTimer(timer.minutes), remainingMs: timerView(timer, Date.now()).remainingMs });
   }
 

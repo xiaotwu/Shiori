@@ -179,12 +179,8 @@ export default function MenuBar(props: MenuBarProps) {
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const accountTrigger = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!canEdit && isEditingName) {
-      originalName.current = null;
-      setIsEditingName(false);
-    }
-  }, [canEdit, isEditingName]);
+  // Losing edit access ends a rename; startRename records a fresh original.
+  if (!canEdit && isEditingName) setIsEditingName(false);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

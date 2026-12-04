@@ -178,9 +178,16 @@ export default function ShioriDoc({ docId, user }: { docId: string; user: User }
     return () => window.clearTimeout(timer);
   }, [draft, flush]);
 
+  // Revoked access discards the unsaved block edit.
+  const revoked = sync.status === 'revoked';
+  const [seenRevoked, setSeenRevoked] = useState(revoked);
+  if (seenRevoked !== revoked) {
+    setSeenRevoked(revoked);
+    if (revoked) setDraft(undefined);
+  }
   useEffect(() => {
-    if (sync.status === 'revoked') clearDraft();
-  }, [clearDraft, sync.status]);
+    if (revoked) draftRef.current = undefined;
+  }, [revoked]);
 
   useEffect(() => {
     if (!notice) return;

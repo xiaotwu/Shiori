@@ -35,6 +35,8 @@ export function useAutoSave({
   const saveStatusRef = useRef<SaveStatus>('idle');
   const dirtyVersionRef = useRef(0);
   const lastSavedUpdatedAtRef = useRef<string | undefined>(undefined);
+  // A later save scheduled from inside saveNow calls the newest saveNow.
+  const saveNowRef = useRef<() => Promise<void>>(async () => {});
   const onConflictRef = useRef(onConflict);
   const latestRef = useRef({
     getElements,
@@ -103,7 +105,7 @@ export function useAutoSave({
       } else {
         setSaveStatus('dirty');
         timeoutRef.current = window.setTimeout(() => {
-          void saveNow();
+          void saveNowRef.current();
         }, debounceMs);
       }
     } catch (error) {
@@ -119,6 +121,10 @@ export function useAutoSave({
       setSaveStatus('error');
     }
   }, [boardId, clearPendingSave, debounceMs, enabled]);
+
+  useEffect(() => {
+    saveNowRef.current = saveNow;
+  }, [saveNow]);
 
   const markDirty = useCallback(() => {
     if (!enabled) return;

@@ -66,6 +66,8 @@ function BoardSharingPanel({ onClose, boardId, boardName, resourceKind = 'board'
   const [linkDays, setLinkDays] = useState(7);
   const [issued, setIssued] = useState<{ id: string; label: string; url: string }>();
   const [copied, setCopied] = useState('');
+  // Expiry is judged against when the lists were last read.
+  const [checkedAt, setCheckedAt] = useState(Date.now);
 
   useEffect(() => {
     const element = dialog.current;
@@ -83,7 +85,9 @@ function BoardSharingPanel({ onClose, boardId, boardName, resourceKind = 'board'
         if (signal.aborted) return;
         setAccess(result);
         const settings = result.capabilities.canManage ? await getBoardSharing(boardId, signal) : undefined;
-        if (!signal.aborted) setSharing(settings);
+        if (signal.aborted) return;
+        setSharing(settings);
+        setCheckedAt(Date.now());
       } catch (failure) {
         if (!signal.aborted) setError(failureMessage(failure));
       } finally {
@@ -204,7 +208,7 @@ function BoardSharingPanel({ onClose, boardId, boardName, resourceKind = 'board'
               </form>
               {invitations.length > 0 && <ul className="mt-3 divide-y divide-[var(--glass-border-strong)]">
                 {invitations.map(item => {
-                  const status = item.revokedAt ? 'Revoked' : item.acceptedAt ? 'Accepted' : new Date(item.expiresAt).getTime() <= Date.now() ? 'Expired' : 'Pending';
+                  const status = item.revokedAt ? 'Revoked' : item.acceptedAt ? 'Accepted' : new Date(item.expiresAt).getTime() <= checkedAt ? 'Expired' : 'Pending';
                   return <li key={item.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <p className="break-all text-sm font-medium">{item.email}</p>
@@ -237,7 +241,7 @@ function BoardSharingPanel({ onClose, boardId, boardName, resourceKind = 'board'
               </form>
               {links.length > 0 && <ul className="mt-3 divide-y divide-[var(--glass-border-strong)]">
                 {links.map(item => {
-                  const status = item.revokedAt ? 'Revoked' : new Date(item.expiresAt).getTime() <= Date.now() ? 'Expired' : 'Active';
+                  const status = item.revokedAt ? 'Revoked' : new Date(item.expiresAt).getTime() <= checkedAt ? 'Expired' : 'Active';
                   return <li key={item.id} className="flex items-center justify-between gap-2 py-2">
                     <div>
                       <p className="text-sm font-medium">{permissionLabels[item.permission]} · {status}</p>

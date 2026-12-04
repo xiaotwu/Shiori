@@ -73,7 +73,7 @@ export default function SheetGrid({ name, cells, selection, gridRef, source, onS
     else if (top + rowHeight > area.scrollTop + area.clientHeight) area.scrollTop = top + rowHeight - area.clientHeight;
     if (left < area.scrollLeft + rowHeader) area.scrollLeft = left - rowHeader;
     else if (left + columnWidth > area.scrollLeft + area.clientWidth) area.scrollLeft = left + columnWidth - area.clientWidth;
-    setScrollTop(area.scrollTop);
+    // Moving scrollTop fires a scroll event, and onScroll updates the rows.
   }, [name, selection.col, selection.row, source, viewport]);
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {

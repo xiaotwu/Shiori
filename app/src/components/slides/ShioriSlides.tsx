@@ -184,16 +184,29 @@ export default function ShioriSlides({ presentationId, user }: { presentationId:
     };
   }, [endPlayback]);
 
+  // Revoked access resets the editor: state here, refs and the page below.
+  const revoked = sync.status === 'revoked';
+  const [seenRevoked, setSeenRevoked] = useState(revoked);
+  if (seenRevoked !== revoked) {
+    setSeenRevoked(revoked);
+    if (revoked) {
+      setDraft(undefined);
+      setMoving(undefined);
+      setImageRequest(undefined);
+      setPanel(null);
+      setPlaybackId(undefined);
+    }
+  }
   useEffect(() => {
-    if (sync.status !== 'revoked') return;
-    updateDraft(undefined);
+    if (!revoked) return;
+    draftRef.current = undefined;
     exportTask.current?.abort();
     gesture.current = undefined;
-    setMoving(undefined);
-    setImageRequest(undefined);
-    setPanel(null);
-    if (playbackRef.current) endPlayback(false);
-  }, [endPlayback, sync.status, updateDraft]);
+    if (!playbackRef.current) return;
+    playbackRef.current = undefined;
+    native.current = false;
+    if (window.document.fullscreenElement === root.current) void window.document.exitFullscreen?.().catch(() => {});
+  }, [revoked]);
 
   useEffect(() => {
     if (!canShow || recorded.current) return;
@@ -440,12 +453,19 @@ export default function ShioriSlides({ presentationId, user }: { presentationId:
   if (sync.resourceKind && sync.resourceKind !== 'slides') return <Navigate replace to={resourcePath(sync.resourceKind, presentationId) + location.search} />;
   const title = canShow ? documentState?.name ?? 'Presentation' : 'Presentation';
   const playbackOpen = canShow && playback;
-  const fileActions: { label: string; icon: WorkshopIconName; run: () => void; active?: boolean; disabled?: boolean }[] = [
-    { label: 'Comments', icon: 'message', run: () => setPanel(panel === 'comments' ? null : 'comments'), active: panel === 'comments' },
-    { label: 'Presentation History', icon: 'recent', run: () => setPanel(panel === 'history' ? null : 'history'), active: panel === 'history' },
-    { label: 'Export PowerPoint', icon: 'download', run: () => void exportFile(), disabled: sync.status !== 'synced' || dirty || exporting },
-    { label: 'Share Presentation', icon: 'shared', run: () => setPanel('share') },
+  // Plain data for the toolbar; runFileAction does the work on click.
+  type FileAction = 'comments' | 'history' | 'export' | 'share';
+  const fileActions: { id: FileAction; label: string; icon: WorkshopIconName; active?: boolean; disabled?: boolean }[] = [
+    { id: 'comments', label: 'Comments', icon: 'message', active: panel === 'comments' },
+    { id: 'history', label: 'Presentation History', icon: 'recent', active: panel === 'history' },
+    { id: 'export', label: 'Export PowerPoint', icon: 'download', disabled: sync.status !== 'synced' || dirty || exporting },
+    { id: 'share', label: 'Share Presentation', icon: 'shared' },
   ];
+  function runFileAction(id: FileAction) {
+    if (id === 'export') void exportFile();
+    else if (id === 'share') setPanel('share');
+    else setPanel(panel === id ? null : id);
+  }
 
   return <main ref={root} className="shiori-doc shiori-slides" aria-label="Presentation Editor">
     {playbackOpen ? <SlidePlayback page={playback} items={layers.get(playback.id) ?? emptyItems} images={images}
@@ -473,7 +493,7 @@ export default function ShioriSlides({ presentationId, user }: { presentationId:
           </div>
           <div className="doc-top-actions slide-desktop-actions">
             {fileActions.map(action => <button type="button" key={action.label} className="doc-icon" aria-label={action.label}
-              title={action.label} aria-pressed={action.active} disabled={action.disabled} onClick={action.run}>
+              title={action.label} aria-pressed={action.active} disabled={action.disabled} onClick={() => runFileAction(action.id)}>
               <WorkshopIcon name={action.icon} />
             </button>)}
           </div>
@@ -482,7 +502,7 @@ export default function ShioriSlides({ presentationId, user }: { presentationId:
             <div className="doc-menu">
               {fileActions.map(action => <button type="button" key={action.label} disabled={action.disabled} onClick={event => {
                 event.currentTarget.closest('details')?.removeAttribute('open');
-                action.run();
+                runFileAction(action.id);
               }}><WorkshopIcon name={action.icon} />{action.label}</button>)}
             </div>
           </details>

@@ -45,7 +45,7 @@ function cellsForTab(document: BoardDocument | undefined, tab: string | undefine
 }
 
 function SheetPreview({ document }: { document: BoardDocument }) {
-  const tabs = worksheets(document.pages);
+  const tabs = useMemo(() => worksheets(document.pages), [document.pages]);
   const [tabId, setTabId] = useState(document.defaultPageId);
   const [position, setPosition] = useState(firstCell);
   const tab = tabs.find(candidate => candidate.id === tabId) ?? tabs[0];
@@ -91,7 +91,7 @@ export default function ShioriSheet({ sheetId, user }: { sheetId: string; user: 
   const formula = useRef<HTMLTextAreaElement>(null);
   const exportMenu = useRef<HTMLDetailsElement>(null);
   const recordedRecent = useRef(false);
-  const anchorApplied = useRef<string | null>(null);
+  const [anchorApplied, setAnchorApplied] = useState<string | null>(null);
   const [panel, setPanel] = useState<'history' | 'comments' | 'share' | null>(initialThread ? 'comments' : null);
   const [dialog, setDialog] = useState<{ mode: 'rename' | 'add'; trigger: HTMLElement | null }>();
   const [dialogError, setDialogError] = useState('');
@@ -111,9 +111,16 @@ export default function ShioriSheet({ sheetId, user }: { sheetId: string; user: 
     setDraft(value);
   }, []);
 
+  // Revoked access discards the unsaved cell edit.
+  const revoked = sync.status === 'revoked';
+  const [seenRevoked, setSeenRevoked] = useState(revoked);
+  if (seenRevoked !== revoked) {
+    setSeenRevoked(revoked);
+    if (revoked) setDraft(undefined);
+  }
   useEffect(() => {
-    if (sync.status === 'revoked') updateDraft(undefined);
-  }, [sync.status, updateDraft]);
+    if (revoked) draftRef.current = undefined;
+  }, [revoked]);
 
   useEffect(() => {
     if (!canShow || recordedRecent.current) return;
@@ -121,14 +128,16 @@ export default function ShioriSheet({ sheetId, user }: { sheetId: string; user: 
     void recordRecentBoard(sheetId).catch(() => { recordedRecent.current = false; });
   }, [canShow, sheetId]);
 
+  // A link to a cell selects it once per navigation.
+  const anchorTarget = canShow && requestedTab && anchorApplied !== location.key
+    ? tabs.find(candidate => candidate.id === requestedTab) : undefined;
+  if (anchorTarget) {
+    setAnchorApplied(location.key);
+    setSelection({ tab: anchorTarget.id, position: parseCellAddress(requestedCell) ?? firstCell });
+  }
   useEffect(() => {
-    if (!canShow || !requestedTab || anchorApplied.current === location.key) return;
-    const target = tabs.find(candidate => candidate.id === requestedTab);
-    if (!target) return;
-    anchorApplied.current = location.key;
-    setSelection({ tab: target.id, position: parseCellAddress(requestedCell) ?? firstCell });
-    grid.current?.focus({ preventScroll: true });
-  }, [canShow, location.key, requestedCell, requestedTab, tabs]);
+    if (anchorApplied) grid.current?.focus({ preventScroll: true });
+  }, [anchorApplied]);
 
   useEffect(() => {
     if (!notice) return;

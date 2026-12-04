@@ -18,14 +18,14 @@ export function useBoardPresentation({ connected, canPresent, epoch, view, prese
   const presenting = connected && canPresent && epoch !== undefined && presentingEpoch === epoch;
   const followedView = followingId ? presenters.get(followingId) : undefined;
 
-  useEffect(() => {
-    if (!connected || !canPresent) setPresentingEpoch(undefined);
-  }, [connected, canPresent]);
+  // Losing the connection or the right to present ends presenting, and a
+  // presenter who disappears is no longer followed.
+  if (presentingEpoch !== undefined && (!connected || !canPresent)) setPresentingEpoch(undefined);
+  if (followingId && (!connected || !followedView)) setFollowingId(undefined);
 
   useEffect(() => {
-    if (followingId && (!connected || !followedView)) setFollowingId(undefined);
     if (connected && followedView) apply(followedView);
-  }, [apply, connected, followedView, followingId]);
+  }, [apply, connected, followedView]);
 
   useEffect(() => {
     currentView.current = view;

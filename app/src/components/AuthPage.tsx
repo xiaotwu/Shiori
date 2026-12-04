@@ -37,10 +37,12 @@ export default function AuthPage({ onSuccess, initialMode = 'login', variant = '
   const { setup, inviteOnly, canRegister } = signUpRules(instance, invitation);
   const effectiveMode = setup ? 'register' : canRegister ? mode : 'login';
 
-  useEffect(() => {
+  const [shownMode, setShownMode] = useState(initialMode);
+  if (shownMode !== initialMode) {
+    setShownMode(initialMode);
     setMode(initialMode);
     setError(null);
-  }, [initialMode]);
+  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

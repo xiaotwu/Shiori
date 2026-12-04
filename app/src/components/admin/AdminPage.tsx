@@ -29,16 +29,16 @@ export default function AdminPage({ user }: { user: User }) {
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [nextOverview, nextMembers] = await Promise.all([getAdminOverview(), getInstanceMembers()]);
+  const load = useCallback(() => Promise.all([getAdminOverview(), getInstanceMembers()]).then(
+    ([nextOverview, nextMembers]) => {
       setOverview(nextOverview);
       setMembers(nextMembers);
       setLoadError('');
-    } catch (error) {
+    },
+    (error: unknown) => {
       setLoadError(error instanceof ApiError && error.status === 403 ? text.forbidden : text.loadError);
-    }
-  }, [text]);
+    },
+  ), [text]);
 
   useEffect(() => { void load(); }, [load]);
 
