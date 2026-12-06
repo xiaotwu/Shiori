@@ -52,13 +52,13 @@ func run(ctx context.Context, args []string) error {
 		if err := validateDocumentArguments(args[1:]); err != nil {
 			return err
 		}
-	case "admin", "backup", "restore":
+	case "admin", "backup", "restore", "offsite":
 		if err := validateMaintenanceArguments(mode, args[1:]); err != nil {
 			return err
 		}
 	default:
 		if len(args) > 1 || (mode != "api" && mode != "all" && mode != "migrate" && mode != "worker") {
-			return fmt.Errorf("usage: shiori-server [api|all|worker|migrate|documents|doctor|admin|backup|restore]")
+			return fmt.Errorf("usage: shiori-server [api|all|worker|migrate|documents|doctor|admin|backup|restore|offsite]")
 		}
 	}
 
@@ -90,6 +90,9 @@ func run(ctx context.Context, args []string) error {
 	// Restore runs before the schema check: it replaces the schema.
 	if mode == "restore" {
 		return runRestore(ctx, backupConfig, args[1:], os.Stdout)
+	}
+	if mode == "offsite" {
+		return runOffsiteCommand(ctx, backupConfig, args[1:], os.Stdout)
 	}
 	if mode == "migrate" || (serving && cfg.AutoMigrate) {
 		if err := db.MigrateContext(startupCtx); err != nil {

@@ -81,6 +81,7 @@ export default function AdminPage({ user }: { user: User }) {
   if (!overview) return <main className="admin-page">{header}<p>{text.loading}</p></main>;
 
   const history: BackupRecord[] = overview.backups.history ?? [];
+  const offsite = overview.backups.offsite?.enabled ? overview.backups.offsite : null;
   const adminCount = members.filter(member => member.instanceAdmin).length;
   return (
     <main className="admin-page">
@@ -130,12 +131,16 @@ export default function AdminPage({ user }: { user: User }) {
           )}
         </div>
         {!overview.backups.enabled ? <p className="admin-hint">{text.backups.off}</p> : <>
-          <p className="admin-hint">{text.backups.schedule(overview.backups.interval, overview.backups.keep)} {text.backups.offsite}</p>
+          <p className="admin-hint">
+            {text.backups.schedule(overview.backups.interval, overview.backups.keep)}{' '}
+            {offsite ? text.backups.offsiteOn(offsite.bucket ?? '', offsite.keep ?? 0) : text.backups.offsite}
+          </p>
           {history.length === 0 ? <p>{text.backups.empty}</p> : (
             <table className="admin-table">
               <thead><tr>
                 <th>{text.backups.columns.when}</th><th>{text.backups.columns.how}</th>
-                <th>{text.backups.columns.state}</th><th>{text.backups.columns.size}</th><th />
+                <th>{text.backups.columns.state}</th><th>{text.backups.columns.size}</th>
+                {offsite && <th>{text.backups.columns.offsite}</th>}<th />
               </tr></thead>
               <tbody>
                 {history.map(backup => (
@@ -144,6 +149,12 @@ export default function AdminPage({ user }: { user: User }) {
                     <td>{backup.trigger === 'schedule' ? text.backups.scheduled : text.backups.manual}</td>
                     <td data-status={backup.status} title={backup.error || undefined}>{text.backups.status[backup.status]}</td>
                     <td>{formatBytes(backup.sizeBytes)}</td>
+                    {offsite && (
+                      <td data-status={backup.offsiteStatus === 'uploaded' ? 'succeeded' : backup.offsiteStatus}
+                        title={backup.offsiteError || (backup.offsiteAt ? formatDate(backup.offsiteAt) : undefined)}>
+                        {backup.offsiteStatus ? text.backups.offsiteStatus[backup.offsiteStatus] : ''}
+                      </td>
+                    )}
                     <td>{backup.status === 'succeeded' && (
                       <button type="button" className="admin-link" disabled={busy}
                         onClick={() => void act(() => downloadBackup(backup), text.backups.downloadError)}>
