@@ -1,6 +1,6 @@
 # Shiori
 
-Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23); **v1.1.1** (v1.1.0 was tagged but never published) adds Shiori Lite (the one-machine install), administration, built-in backups, desktop app and automated releases (schema 24); **v1.1.2** turns on the React Compiler lint rules and keeps the Workshop New and Import menus above the page.
+Self-hosted team workspace: Boards, Docs, Sheets and Slides inside team-owned Projects. Released as **v1.0.0** (Docker Compose, Linux ARM64 + AMD64, image `ghcr.io/xiaotwu/shiori`, database schema 23); **v1.1.1** (v1.1.0 was tagged but never published) adds Shiori Lite (the one-machine install), administration, built-in backups, desktop app and automated releases (schema 24); **v1.1.2** turns on the React Compiler lint rules and keeps the Workshop New and Import menus above the page; **v1.1.3** adds encrypted offsite copies of built-in backups to S3-compatible storage such as Backblaze B2 (schema 25).
 
 ## Layout
 
