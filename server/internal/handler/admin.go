@@ -99,6 +99,10 @@ func adminOverview(c *gin.Context) {
 	if every := adminSettings.Backups.Interval; every > 0 {
 		interval = shortDuration(every)
 	}
+	offsite := gin.H{"enabled": false}
+	if o := adminSettings.Backups.Offsite; o != nil {
+		offsite = gin.H{"enabled": true, "bucket": o.Bucket, "prefix": o.Prefix, "keep": o.Keep, "limitBytes": o.Limit}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"registration": status.Registration,
 		"checks":       healthChecks(ctx, backups),
@@ -107,6 +111,7 @@ func adminOverview(c *gin.Context) {
 			"interval": interval,
 			"keep":     adminSettings.Backups.Keep,
 			"history":  backups,
+			"offsite":  offsite,
 		},
 	})
 }
@@ -165,6 +170,9 @@ func healthChecks(ctx context.Context, backups []backup.Record) []Check {
 	}
 
 	add(backupCheck(backups))
+	if adminSettings.Backups.Offsite != nil {
+		add(offsiteCheck(backups, time.Now()))
+	}
 	return checks
 }
 
@@ -193,7 +201,53 @@ func backupCheck(backups []backup.Record) (string, string, string) {
 	if age := time.Since(*last.FinishedAt); age > limit {
 		return "Backups", "warn", "The newest backup is older than expected. Check the server log."
 	}
-	return "Backups", "ok", "The newest backup finished " + last.FinishedAt.UTC().Format("2006-01-02 15:04 UTC") + ". Copy backups off this machine too."
+	detail := "The newest backup finished " + last.FinishedAt.UTC().Format("2006-01-02 15:04 UTC") + "."
+	if cfg.Offsite == nil {
+		detail += " Copy backups off this machine too, or turn on offsite copies."
+	}
+	return "Backups", "ok", detail
+}
+
+// offsiteCheck reports the encrypted copy of the newest backup, and how old
+// the newest copy in the bucket is.
+func offsiteCheck(backups []backup.Record, now time.Time) (string, string, string) {
+	const name = "Offsite copies"
+	var newest, copied *backup.Record
+	for i := range backups {
+		record := &backups[i]
+		if record.Status != "succeeded" {
+			continue
+		}
+		if newest == nil {
+			newest = record
+		}
+		if copied == nil && record.OffsiteStatus != nil && *record.OffsiteStatus == "uploaded" {
+			copied = record
+		}
+	}
+	if newest == nil {
+		return name, "warn", "No backup has finished yet, so nothing has been copied."
+	}
+	if newest.OffsiteStatus != nil && *newest.OffsiteStatus == "failed" {
+		return name, "fail", "Copying the newest backup failed: " + newest.OffsiteError
+	}
+	limit := 2 * adminSettings.Backups.Interval
+	if limit == 0 {
+		limit = 7 * 24 * time.Hour
+	}
+	if copied == nil {
+		if now.Sub(*newest.FinishedAt) > time.Hour {
+			return name, "warn", "No backup has been copied yet. Check the server log."
+		}
+		return name, "ok", "The newest backup is being copied."
+	}
+	if now.Sub(*copied.OffsiteAt) > limit {
+		return name, "warn", "The newest offsite copy is older than expected. Check the server log."
+	}
+	if copied != newest {
+		return name, "ok", "The newest backup is being copied. The last copy was stored " + copied.OffsiteAt.UTC().Format("2006-01-02 15:04 UTC") + "."
+	}
+	return name, "ok", "The newest backup was copied, encrypted, at " + copied.OffsiteAt.UTC().Format("2006-01-02 15:04 UTC") + "."
 }
 
 func updateInstanceSettings(c *gin.Context) {

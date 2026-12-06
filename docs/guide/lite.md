@@ -90,6 +90,50 @@ docker compose -f docker-compose.lite.yml cp shiori:/data/backups ./shiori-backu
 | `SHIORI_BACKUP_INTERVAL` | `24h` | Time between scheduled backups, at least `1h`. `0` backs up only on request |
 | `SHIORI_BACKUP_KEEP` | `7` | Number of finished backups to keep |
 
+## Copy backups offsite
+
+Shiori can also copy each new backup to a bucket in S3-compatible storage, such as [Backblaze B2](https://www.backblaze.com/cloud-storage). It encrypts the copy with [age](https://age-encryption.org) before it leaves the machine, so the bucket only holds ciphertext. The private key that can open the copies stays with you, not with Shiori.
+
+**1. Make a key pair** on the computer of the person who would restore, not on the Shiori host:
+
+```bash
+age-keygen -pq -o shiori-offsite.agekey
+```
+
+The command prints the public key (`age1pq1…`). Keep `shiori-offsite.agekey` safe and keep a second copy offline, such as on paper or a USB drive; without it no copy can be restored.
+
+**2. Prepare the bucket.** In Backblaze B2:
+
+- Create a **private** bucket. Under **Lifecycle Settings**, choose **Keep only the last version**.
+- Under **Caps & Alerts**, set the storage and download caps to the free amount, so going over is refused instead of billed.
+- Under **Application Keys**, add a key for this bucket only, with **Read and Write** access. Copy the key ID and the application key; B2 shows the key only once.
+
+**3. Tell Shiori.** Put the settings in a `.env` file next to the Compose file, then run the `up` command again:
+
+```bash
+SHIORI_OFFSITE_ENDPOINT=s3.us-east-005.backblazeb2.com
+SHIORI_OFFSITE_BUCKET=your-bucket
+SHIORI_OFFSITE_ACCESS_KEY_ID=your-key-id
+SHIORI_OFFSITE_SECRET_ACCESS_KEY=your-application-key
+SHIORI_OFFSITE_RECIPIENTS=age1pq1...
+```
+
+Use the endpoint shown on the bucket. Check that Shiori can write, read and delete there:
+
+```bash
+docker compose -f docker-compose.lite.yml exec shiori shiori offsite check
+```
+
+After each backup, Shiori uploads the encrypted copy, checks its size in the bucket, and then removes the oldest copies beyond the newest 7. **Administration** shows whether each backup was copied; a failed copy is tried again an hour later. `shiori offsite list` lists the copies in the bucket.
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `SHIORI_OFFSITE_KEEP` | `7` | Number of copies to keep in the bucket |
+| `SHIORI_OFFSITE_LIMIT` | `9GB` | Most the bucket folder may hold, old versions included. To stay under it, Shiori removes the oldest copies first, but always keeps one older copy; a copy that cannot fit beside it fails |
+| `SHIORI_OFFSITE_PREFIX` | `shiori/` | Folder in the bucket |
+
+The default limit stays under Backblaze B2's free 10 GB of storage. B2 also gives 1 GB of free downloads a day, so a copy larger than that takes more than a day to download at no cost; raise the download cap for the restore if you need it sooner. See [Configuration](../reference/configuration.md#offsite-copies) for every setting.
+
 ## Restore
 
 Restoring replaces everything in this Shiori with the backup. Stop Shiori, restore, then start it again:
@@ -101,6 +145,19 @@ docker compose -f docker-compose.lite.yml start shiori
 ```
 
 Use the name of the backup you want; **Administration** lists them. To restore a backup you downloaded, first copy it in with `docker compose -f docker-compose.lite.yml cp <file> shiori:/data/backups/`. The files that were in place before the restore are kept in `/data/files.before-restore-<time>`; delete that folder once Shiori looks right. A newer Shiori can restore an older backup; an older Shiori refuses a newer one.
+
+### From an offsite copy
+
+To restore on a new machine, start a fresh Lite install with the same offsite settings, then stop Shiori, download the copy and restore it. The private key is read from standard input, so it never has to be copied onto the server:
+
+```bash
+docker compose -f docker-compose.lite.yml stop shiori
+docker compose -f docker-compose.lite.yml run --rm --no-deps shiori offsite list
+docker compose -f docker-compose.lite.yml run --rm --no-deps shiori offsite fetch shiori-20261203T092210Z-71a12d81.tar.gz.age /data/backups/offsite.tar.gz.age
+docker compose -f docker-compose.lite.yml run --rm --no-deps -T shiori restore --replace /data/backups/offsite.tar.gz.age --identity - < shiori-offsite.agekey
+docker compose -f docker-compose.lite.yml start shiori
+docker compose -f docker-compose.lite.yml exec shiori rm /data/backups/offsite.tar.gz.age
+```
 
 ## Give teammates the app
 

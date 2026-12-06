@@ -26,6 +26,13 @@ export const admin = {
     schedule: (interval: string, keep: number) =>
       interval ? `Every ${interval}, keeping the newest ${keep}.` : `On request only, keeping the newest ${keep}.`,
     offsite: 'Backups are stored on this server. Download one now and then and keep it somewhere else.',
+    offsiteOn: (bucket: string, keep: number) =>
+      `Each new backup is also encrypted and copied to the bucket ${bucket}, which keeps the newest ${keep}.`,
+    offsiteStatus: {
+      uploading: 'Copying',
+      uploaded: 'Copied',
+      failed: 'Copy failed',
+    },
     now: 'Back up now',
     queued: 'Backup queued. It starts within a minute.',
     empty: 'No backups yet.',
@@ -38,7 +45,7 @@ export const admin = {
       succeeded: 'Finished',
       failed: 'Failed',
     },
-    columns: { when: 'Started', how: 'Trigger', state: 'Status', size: 'Size' },
+    columns: { when: 'Started', how: 'Trigger', state: 'Status', size: 'Size', offsite: 'Offsite' },
     error: 'Could not start the backup.',
     downloadError: 'Could not download the backup.',
   },

@@ -45,6 +45,7 @@ type Config struct {
 	Keep        int
 	StorageDir  string // local file storage to include; empty for S3
 	DatabaseURL string
+	Offsite     *OffsiteConfig // encrypted copies in a bucket; nil when off
 }
 
 func (c Config) Enabled() bool { return c.Dir != "" }
@@ -73,6 +74,14 @@ func LoadConfig(cfg *config.Config) (Config, error) {
 		}
 		out.Keep = keep
 	}
+	offsite, err := LoadOffsite()
+	if err != nil {
+		return Config{}, err
+	}
+	if offsite != nil && out.Dir == "" {
+		return Config{}, errors.New("offsite copies need built-in backups: set SHIORI_BACKUP_DIR too")
+	}
+	out.Offsite = offsite
 	return out, nil
 }
 

@@ -208,12 +208,29 @@ export interface BackupRecord {
   error?: string;
   createdAt: string;
   finishedAt?: string;
+  offsiteStatus?: 'uploading' | 'uploaded' | 'failed';
+  offsiteError?: string;
+  offsiteAt?: string;
+}
+
+export interface OffsiteSettings {
+  enabled: boolean;
+  bucket?: string;
+  prefix?: string;
+  keep?: number;
+  limitBytes?: number;
 }
 
 export interface AdminOverview {
   registration: RegistrationMode;
   checks: AdminCheck[];
-  backups: { enabled: boolean; interval: string; keep: number; history: BackupRecord[] | null };
+  backups: {
+    enabled: boolean;
+    interval: string;
+    keep: number;
+    history: BackupRecord[] | null;
+    offsite?: OffsiteSettings;
+  };
 }
 
 export interface InstanceMember {

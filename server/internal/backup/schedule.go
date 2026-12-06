@@ -27,13 +27,22 @@ type Record struct {
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	FinishedAt  *time.Time `json:"finishedAt,omitempty"`
 	RequestedBy *uuid.UUID `json:"requestedBy,omitempty"`
+	// Offsite is the encrypted copy in the bucket, when offsite copies are on.
+	OffsiteStatus *string    `json:"offsiteStatus,omitempty"` // uploading, uploaded, failed
+	OffsiteKey    *string    `json:"offsiteKey,omitempty"`
+	OffsiteBytes  *int64     `json:"offsiteBytes,omitempty"`
+	OffsiteSHA256 *string    `json:"offsiteSha256,omitempty"`
+	OffsiteError  string     `json:"offsiteError,omitempty"`
+	OffsiteAt     *time.Time `json:"offsiteAt,omitempty"`
 }
 
-const recordColumns = `id, trigger, status, file_name, size_bytes, error, created_at, started_at, finished_at, requested_by`
+const recordColumns = `id, trigger, status, file_name, size_bytes, error, created_at, started_at, finished_at, requested_by,
+	offsite_status, offsite_key, offsite_bytes, offsite_sha256, offsite_error, offsite_at`
 
 func scanRecord(row pgx.Row) (Record, error) {
 	var r Record
-	err := row.Scan(&r.ID, &r.Trigger, &r.Status, &r.FileName, &r.SizeBytes, &r.Error, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.RequestedBy)
+	err := row.Scan(&r.ID, &r.Trigger, &r.Status, &r.FileName, &r.SizeBytes, &r.Error, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.RequestedBy,
+		&r.OffsiteStatus, &r.OffsiteKey, &r.OffsiteBytes, &r.OffsiteSHA256, &r.OffsiteError, &r.OffsiteAt)
 	return r, err
 }
 
@@ -78,6 +87,7 @@ func RunNow(ctx context.Context, cfg Config, schemaVersion int) (Record, error) 
 	}
 	execute(ctx, cfg, schemaVersion, id)
 	prune(ctx, cfg)
+	syncOffsite(ctx, cfg)
 	return Get(ctx, id)
 }
 
@@ -86,6 +96,9 @@ func RunNow(ctx context.Context, cfg Config, schemaVersion int) (Record, error) 
 // lets only one take each backup.
 func Run(ctx context.Context, cfg Config, schemaVersion int) {
 	log.Printf("Built-in backups write to %s (every %s, keeping %d)", cfg.Dir, describeInterval(cfg.Interval), cfg.Keep)
+	if o := cfg.Offsite; o != nil {
+		log.Printf("Offsite copies go to bucket %s/%s on %s (keeping %d, at most %s)", o.Bucket, o.Prefix, o.Endpoint, o.Keep, formatBytes(o.Limit))
+	}
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -137,6 +150,7 @@ func step(ctx context.Context, cfg Config, schemaVersion int) error {
 		WHERE status = 'queued' RETURNING id
 	`).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
+		syncOffsite(ctx, cfg)
 		return nil
 	}
 	if err != nil {
@@ -144,6 +158,7 @@ func step(ctx context.Context, cfg Config, schemaVersion int) error {
 	}
 	execute(ctx, cfg, schemaVersion, id)
 	prune(ctx, cfg)
+	syncOffsite(ctx, cfg)
 	return nil
 }
 

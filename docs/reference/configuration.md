@@ -47,6 +47,22 @@ The worker takes whole-instance backups (database dump and local files) when `SH
 | `SHIORI_BACKUP_INTERVAL` | Time between scheduled backups, at least `1h`; `0` for on-request only | `24h` | No |
 | `SHIORI_BACKUP_KEEP` | Finished backups to keep | `7` | No |
 
+#### Offsite copies
+
+With these set, each new backup is encrypted with [age](https://age-encryption.org) and copied to a bucket in S3-compatible storage such as Backblaze B2. See [Copy backups offsite](../guide/lite.md#copy-backups-offsite).
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `SHIORI_OFFSITE_ENDPOINT` | S3 endpoint host, such as `s3.us-east-005.backblazeb2.com`; `http://` only for a local test server | _(empty: off)_ | No |
+| `SHIORI_OFFSITE_BUCKET` | Bucket for the copies | | With an endpoint |
+| `SHIORI_OFFSITE_ACCESS_KEY_ID` | Key ID with read, write, list and delete access to the bucket | | With an endpoint |
+| `SHIORI_OFFSITE_SECRET_ACCESS_KEY` / `_FILE` | The key's secret, or a file holding it | | With an endpoint |
+| `SHIORI_OFFSITE_RECIPIENTS` | age post-quantum public keys (`age1pq1…`), separated by spaces or commas | | With an endpoint |
+| `SHIORI_OFFSITE_PREFIX` | Folder in the bucket | `shiori/` | No |
+| `SHIORI_OFFSITE_REGION` | Bucket region; read from Backblaze B2 endpoints | | No |
+| `SHIORI_OFFSITE_KEEP` | Copies to keep in the bucket | `7` | No |
+| `SHIORI_OFFSITE_LIMIT` | Most the folder may hold, old versions included, such as `9GB` | `9GB` | No |
+
 ### S3-compatible object storage
 
 | Variable | Description | Default | Required |

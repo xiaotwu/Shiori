@@ -36,6 +36,7 @@ var migrations = [...]string{
 	"migrations/022_project_sync.sql",
 	"migrations/023_project_archives.sql",
 	"migrations/024_instance_admin.sql",
+	"migrations/025_offsite_backups.sql",
 }
 
 // Every Shiori migrator for the same database uses this transaction lock.
