@@ -32,7 +32,7 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o /shiori-server .
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 WORKDIR /app
 # pg_dump and pg_restore for built-in backups; keep the major in step with the Compose PostgreSQL.
 RUN apk add --no-cache font-noto-cjk=0_git20220127-r1 postgresql16-client~16
